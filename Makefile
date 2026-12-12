@@ -21,6 +21,7 @@
 # IN THE SOFTWARE.
 
 CC = arm-none-eabi-gcc
+CXX = arm-none-eabi-c++
 OBJSIZE = arm-none-eabi-size
 ELF2UF2 = tools/elf2uf2.py
 INCLUDES = -Idrivers -Ibaremetal/include -Ilib -Iinclude
@@ -36,13 +37,20 @@ LTO_FLAGS = -flto -fdata-sections -ffunction-sections -Xlinker -gc-sections
 OPTS = -Os 
 
 #floating point
-FPFLAGS = -DUSE_FPU -Wl,-u,_printf_float
+FP_FLAGS = -DUSE_FPU -Wl,-u,_printf_float
+
+#newlib nano
+#NEWLIB_FLAGS = -specs=nano.specs -DUSE_NEWLIB
 
 CFLAGS = -ffreestanding -mcpu=cortex-m33 -mfloat-abi=hard -mfpu=fpv5-sp-d16 \
-	 -std=c11 -pedantic -Wall \
-	 $(OPTS) $(INCLUDES) $(LTOFLAGS) $(FPFLAGS)
+	 -std=c11 -pedantic -Wall -nostartfiles\
+	 $(OPTS) $(INCLUDES) $(LTO_FLAGS) $(FP_FLAGS)
 
-LDFLAGS = -nostartfiles -specs=nano.specs
+CXXFLAGS = -ffreestanding -mcpu=cortex-m33 -mfloat-abi=hard -mfpu=fpv5-sp-d16 \
+	 -std=c++11 -pedantic -Wall -nostartfiles\
+	 $(OPTS) $(INCLUDES) $(LTO_FLAGS) $(FP_FLAGS)
+
+LDFLAGS = $(NEWLIB_FLAGS) 
 #EXECUTE FROM can be flash, ram, or ram_only
 EXECUTEFROM=flash
 LINKSCRIPT=baremetal/_$(EXECUTEFROM).ld 
@@ -65,11 +73,21 @@ _crt0.o %_init.o: CFLAGS += -fno-lto -Wno-pedantic
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
+%.o: %.cpp
+	$(CXX) $(CXXFLAGS) -c $< -o $@
+
 %.uf2: %.elf
 	$(ELF2UF2) -v $<
 
 %.elf: %.c $(LIBS) _$(EXECUTEFROM)_init.o _newlib_stubs.o crt0.o
 	$(CC) $(CFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^
+	@echo
+	@echo Generated Program has the following segments: \n
+	@echo
+	-@$(OBJSIZE) -A	$@  | awk 'NR==2{print; next } NR>2 && NR<7 {$$3=sprintf("0x%08x",$$3); print}' | column -t
+
+%.elf: %.cpp $(LIBS) _$(EXECUTEFROM)_init.o _newlib_stubs.o crt0.o
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^
 	@echo
 	@echo Generated Program has the following segments: \n
 	@echo
