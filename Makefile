@@ -20,40 +20,64 @@
 # FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
 # IN THE SOFTWARE.
 
+-include config.make
+
+######################
+#Configurable Options
+######################
+# Optimization Level
+OPTS = -Os 
+# EXECUTE_FROM can be flash, ram, or ram_only
+EXECUTE_FROM ?= flash
+# USE_LTO enables Link Time Optimization
+USE_LTO ?= 1
+# USE_FPU enables the floating point coprocessor
+USE_FPU ?= 0
+# USE_NEWLIB links in newlib-nano and stubs
+USE_NEWLIB ?= 0
+
+
 CC = arm-none-eabi-gcc
 CXX = arm-none-eabi-c++
 OBJSIZE = arm-none-eabi-size
 ELF2UF2 = tools/elf2uf2.py
 INCLUDES = -Idrivers -Ibaremetal/include -Ilib -Iinclude
 VPATH = src:drivers:baremetal:lib
--include config.make
-
-
-#Configurable Options
-#enable Link time removal of unused functions
-LTO_FLAGS = -flto -fdata-sections -ffunction-sections -Xlinker -gc-sections
-
-#Compiler optimizations
-OPTS = -Os 
-
-#floating point
-FP_FLAGS = -DUSE_FPU -Wl,-u,_printf_float
-
-#newlib nano
-#NEWLIB_FLAGS = -specs=nano.specs -DUSE_NEWLIB
-
-CFLAGS = -ffreestanding -mcpu=cortex-m33 -mfloat-abi=hard -mfpu=fpv5-sp-d16 \
+LDFLAGS = 
+CFLAGS = -ffreestanding -mcpu=cortex-m33 \
 	 -std=c11 -pedantic -Wall -nostartfiles\
-	 $(OPTS) $(INCLUDES) $(LTO_FLAGS) $(FP_FLAGS)
+	 $(INCLUDES) 
 
-CXXFLAGS = -ffreestanding -mcpu=cortex-m33 -mfloat-abi=hard -mfpu=fpv5-sp-d16 \
+CXXFLAGS = -ffreestanding -mcpu=cortex-m33 \
 	 -std=c++11 -pedantic -Wall -nostartfiles\
-	 $(OPTS) $(INCLUDES) $(LTO_FLAGS) $(FP_FLAGS)
+	 $(INCLUDES)
 
-LDFLAGS = $(NEWLIB_FLAGS) 
-#EXECUTE FROM can be flash, ram, or ram_only
-EXECUTEFROM=flash
-LINKSCRIPT=baremetal/_$(EXECUTEFROM).ld 
+ifeq ($(USE_NEWLIB),1)
+    CFLAGS += -flto -fdata-sections -ffunction-sections 
+    CXXFLAGS += -flto -fdata-sections -ffunction-sections 
+    LDFLAGS += -Xlinker -gc-sections
+endif
+
+OBJS = _$(EXECUTE_FROM)_init.o crt0.o
+
+#floating point- LDFLAGS cn be comment out if not using printf
+ifeq ($(USE_FPU),1)
+    CFLAGS += -DUSE_FPU=1 -mfloat-abi=hard -mfpu=fpv5-sp-d16 
+    CXXFLAGS += -DUSE_FPU=1 -mfloat-abi=hard -mfpu=fpv5-sp-d16 
+    LDFLAGS += -Wl,-u,_printf_float
+else
+    CFLAGS += -mfloat-abi=soft
+    CXXFLAGS += -mfloat-abi=soft
+endif
+
+ifeq ($(USE_NEWLIB),1)
+    CFLAGS += -DUSE_NEWLIB
+    CXXFLAGS += -DUSE_NEWLIB
+    LDFLAGS  += -specs=nano.specs
+    OBJS     += _newlib_stubs.o
+endif
+
+LINKSCRIPT=baremetal/_$(EXECUTE_FROM).ld 
 
 .PHONY:	clean usage 
 
@@ -79,14 +103,14 @@ _crt0.o %_init.o: CFLAGS += -fno-lto -Wno-pedantic
 %.uf2: %.elf
 	$(ELF2UF2) -v $<
 
-%.elf: %.c $(LIBS) _$(EXECUTEFROM)_init.o _newlib_stubs.o crt0.o
+%.elf: %.c $(OBJS) $(LIBS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^
 	@echo
 	@echo Generated Program has the following segments: \n
 	@echo
 	-@$(OBJSIZE) -A	$@  | awk 'NR==2{print; next } NR>2 && NR<7 {$$3=sprintf("0x%08x",$$3); print}' | column -t
 
-%.elf: %.cpp $(LIBS) _$(EXECUTEFROM)_init.o _newlib_stubs.o crt0.o
+%.elf: %.cpp $(OBJS) $(LIBS)
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^
 	@echo
 	@echo Generated Program has the following segments: \n
