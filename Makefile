@@ -1,6 +1,6 @@
 # Makefile for Bare-metal Pi Pico C Environment
 #
-# Copyright (c) 2025 Douglas H. Summerville, Binghamton University
+# Copyright (c) 2025-2027 Douglas H. Summerville, Binghamton University
 #
 # Permission is hereby granted, free of charge, to any person obtaining a copy
 # of this software and associated documentation files (the "Software"), to
@@ -28,15 +28,21 @@ VPATH = src:drivers:baremetal:lib
 -include config.make
 
 
+#Configurable Options
 #enable Link time removal of unused functions
-LTOPTS = -fdata-sections -ffunction-sections -Xlinker -gc-sections
-LINKOPTS = -nostartfiles -specs=nano.specs
+LTO_FLAGS = -flto -fdata-sections -ffunction-sections -Xlinker -gc-sections
+
+#Compiler optimizations
 OPTS = -Os 
 
-TARGET = armv8-m.main+fp+dsp
-CFLAGS = -ffreestanding -march=$(TARGET) -mfloat-abi=hard -mthumb \
-	 -std=c11 -pedantic -Wno-attributes\
-	  $(OPTS) $(INCLUDES) $(LTOPTS) -Wall
+#floating point
+FPFLAGS = -DUSE_FPU -Wl,-u,_printf_float
+
+CFLAGS = -ffreestanding -mcpu=cortex-m33 -mfloat-abi=hard -mfpu=fpv5-sp-d16 \
+	 -std=c11 -pedantic -Wall \
+	 $(OPTS) $(INCLUDES) $(LTOFLAGS) $(FPFLAGS)
+
+LDFLAGS = -nostartfiles -specs=nano.specs
 #EXECUTE FROM can be flash, ram, or ram_only
 EXECUTEFROM=flash
 LINKSCRIPT=baremetal/_$(EXECUTEFROM).ld 
@@ -54,14 +60,16 @@ usage:
 clean:
 	-rm -f *.o *.out *.bin *.raw *.elf *.uf2 *.tmp
 
+_crt0.o %_init.o: CFLAGS += -fno-lto -Wno-pedantic
+
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
 %.uf2: %.elf
 	$(ELF2UF2) -v $<
 
-%.elf: %.c $(LIBS) _crt0.o _$(EXECUTEFROM)_init.o _newlib_stubs.o
-	$(CC) $(CFLAGS) $(LINKOPTS) -T $(LINKSCRIPT) -o $@ $^
+%.elf: %.c $(LIBS) _$(EXECUTEFROM)_init.o _newlib_stubs.o crt0.o
+	$(CC) $(CFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^
 	@echo
 	@echo Generated Program has the following segments: \n
 	@echo
