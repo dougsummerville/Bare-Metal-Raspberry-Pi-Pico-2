@@ -27,7 +27,7 @@
 
 #define RAMSIZE 520*1024
 //Needs 
-extern void __stack_top();
+extern void* __stack;
 extern char __text_lma[RAMSIZE];
 extern char __text[RAMSIZE];
 extern char __etext[];
@@ -41,7 +41,7 @@ void (* _VectorTable[])();
 /*Only used during boot stage 2 in case of error copying to RAM*/
 void (*__init_vectors__[])() __attribute__ ((section(".init_vector"))) =  
 {
-	&__stack_top, // Initial stack pointer
+	&__stack, // Initial stack pointer
 	&__system_entry_point,// Reset handler+thumb bit
 	__INIT_Handler, //NMI
 	__INIT_Handler //HardFault
@@ -143,7 +143,7 @@ void (* _VectorTable[])() __attribute__ ((section(".vector_table"))) =
 {
 	//stacktop and system entry point are configured by the boot2 stage
 	//so technically these are not needed.  They are here for consistency
-	&__stack_top, // Initial stack pointer
+	&__stack, // Initial stack pointer
 	&__system_entry_point,// Reset handler+thumb bit
 	NMI_Handler, //NMI
 	HARDFAULT_Handler, //HardFault

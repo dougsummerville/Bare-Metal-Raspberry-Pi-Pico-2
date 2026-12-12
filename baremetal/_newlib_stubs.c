@@ -41,6 +41,8 @@ extern int (*_stdin_getchar)( char *c );
 char *__env[1] = { 0 };
 char **environ = __env;
 
+__attribute__((weak)) void _init(void) {}
+
 int _write(int handle, char *buf, int len) ;
 int _read(int handle, char *buffer, int length);
 void _exit(int unused_arg);

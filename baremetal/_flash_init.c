@@ -1,6 +1,6 @@
 /* Execute From Flash Startup  Sequence
  *
- * Copyright (c) 2025 Douglas H. Summerville, Binghamton University 
+ * Copyright (c) 2025-2027 Douglas H. Summerville, Binghamton University 
  *
  * Permission is hereby granted, free of charge, to any person obtaining a 
  * copy of this software and associated documentation files (the "Software"),
@@ -26,15 +26,9 @@
 
 
 //Needs 
-extern void __stack_top();
-extern void _crt0();
+extern void* __stack;
+extern void RESET_Handler();
 //Provides
-
-void __attribute__ ((section(".init"))) _system_entry_point()
-{
-	_crt0();
-}
-
 void _DEFAULT_Handler() 
 {
 	//Throw all peripherals into reset
@@ -103,10 +97,10 @@ void __attribute__ ((weak, alias("_DEFAULT_Handler"))) SPARE_IRQ_4_Handler();
 void __attribute__ ((weak, alias("_DEFAULT_Handler"))) SPARE_IRQ_5_Handler();
 // Interrupt vector table: array of pointers to functions 
 #define RESERVED ((void(*)())0x44565352) //ASCII RSVD
-void (* const _InterruptVector[])() __attribute__ ((section(".vector_table"))) =  
+void (* const _InterruptVector[])() __attribute__ ((used,section(".vector_table"))) =  
 {
-	&__stack_top, // Initial stack pointer
-	_system_entry_point,// Reset handler
+	(void (*)() )&__stack, // Initial stack pointer
+	RESET_Handler,// Reset handler
 	NMI_Handler, //NMI
 	HARDFAULT_Handler, //HardFault
 	RESERVED,

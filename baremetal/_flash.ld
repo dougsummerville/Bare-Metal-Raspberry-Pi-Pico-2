@@ -27,7 +27,6 @@ MEMORY
   RAM   (rwx) : ORIGIN = 0x20000000,  LENGTH = 520K
 }
 
-/*Map sections to memory*/
 SECTIONS
 {
 	.boot : {
@@ -36,28 +35,46 @@ SECTIONS
 		KEEP(_flash_init.o(.init))
 	} > FLASH
 
-	TEXT : {
+	.text : {
 		*(.text*)
+		. = ALIGN(4);
+		PROVIDE_HIDDEN(__preinit_array_start = .);
+		KEEP(*(.preinit_array*))
+		PROVIDE_HIDDEN(__preinit_array_end = .);
+		. = ALIGN(4);
+		PROVIDE_HIDDEN(__init_array_start = .);
+		KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*)))
+		KEEP(*(.init_array*))
+		PROVIDE_HIDDEN(__init_array_end = .);
 		*(.rodata*)
+		. = ALIGN(4);
 		__etext = .;
 	} > FLASH
 
-	DATA : {
-		__data_lma = LOADADDR(DATA);
-		__data = .;
-		*(.data)
-		*(.data*)
-		__edata = .;
-	} > RAM AT> FLASH
+	.data : {
+	    . = ALIGN(4);
+	    _sdata = .;
+	    *(.data*)
+	    . = ALIGN(4);
+		    _edata = .;
+	} > RAM AT > FLASH
+	_sidata = LOADADDR(.data);
 
-	BSS  : {
+	.bss  : {
+		__bss_start__ = .;
 		__bss = .;
 		*(.bss*)
+		*(COMMON)
+		. = ALIGN(4);
 	} > RAM
+	/*different libs expect different names here*/
+	__bss_end__ = .;
 	__ebss = .;
+	end = .;
+	_end = .;
 	__end = .;
 
-    __stack_top = ORIGIN(RAM) + LENGTH(RAM);
+    __stack = ORIGIN(RAM) + LENGTH(RAM);
     
 }
     
