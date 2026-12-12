@@ -33,6 +33,7 @@
 
 #include <stdint.h>
 #include <stdbool.h>
+#include <assert.h>
 
 #define min(A,B) ( (A)<(B) ? (A) : (B) )
 
@@ -47,14 +48,13 @@
 #define MAX_PACKET_SIZE 64  //8,16,32,64 
 
 //define this to use remaining USB DPSRAM for ring buffers 
-//if set total buffer size cannot exceed remaining DPSRAM size (~3kB)
+//if set total buffer size cannot exceed remaining DPSRAM size (~3KiB)
 #define RING_BUFFERS_IN_DPSRAM
 
-//code optimizations used require ring buffers to be powers of 2 
-//and buffers must be at least 2 but should be much bigger
+//TX buffer must have length at least 2 but should be bigger
 ////RX BUF must be at least 128
-#define TXBUF_SIZE 2048
-#define RXBUF_SIZE 1024
+#define TXBUF_SIZE 1720
+#define RXBUF_SIZE 1720
 
 static const uint8_t language_string_descriptor[4] = 
 { 
@@ -198,21 +198,6 @@ static const uint8_t line_coding[7] = {
 #define EP_BUF_AVAIL (1<<10)
 #define EP_XFER_LEN(V) ((V)&0x3FF)
 
-#if (TXBUF_SIZE+RXBUF_SIZE) > 3072
-#ifdef RING_BUFFERS_IN_DPSRAM
-#error "Not enough DPSRAM for ring buffers"
-#endif
-#endif
-
-#define is_power_of_2(a) (((a)&((a)-1)) == 0)
-
-#if !is_power_of_2(TXBUF_SIZE )
-#error "TXBUF_SIZE is not a power of 2"
-#endif
-#if !is_power_of_2(RXBUF_SIZE ) || RXBUF_SIZE < 128
-#error "RXBUF_SIZE is not a power of 2 or at least 128"
-#endif
-
 /* Structure of DPRAM
  * 
  */
@@ -263,6 +248,8 @@ typedef struct USB_RAM_MAP{
 static txbuf_t txbuf;
 static rxbuf_t rxbuf;
 #endif
+static_assert(sizeof(usbram_t) <= 4096, "USB DPRAM exceeded. Undefine RING_BUFFERS_IN_DSPRAM"
+		" OR reduce RX_BUF_SIZE+TX_BUF_SIZE to less than 3072.");
 
 
 
@@ -275,17 +262,31 @@ static rxbuf_t rxbuf;
 #define rx_buffer (rxbuf)
 #define tx_buffer (txbuf)
 #endif
-//should get inlined but up to compiler optimizations
-static uint32_t txhead_next() { return (tx_buffer.head+1)%TXBUF_SIZE; }
-static uint32_t txtail_next() { return (tx_buffer.tail+1)%TXBUF_SIZE; }
+
+static uint32_t ring_next(uint32_t idx, uint32_t size)
+{
+    uint32_t next = idx + 1;
+    return (next == size) ? 0 : next;
+}
+
+static uint32_t txhead_next() { return ring_next(tx_buffer.head, TXBUF_SIZE); }
+static uint32_t txtail_next() { return ring_next(tx_buffer.tail, TXBUF_SIZE); }
 static _Bool txbuf_is_empty() { return tx_buffer.head == tx_buffer.tail; }
-static _Bool txbuf_is_full() { return txhead_next() == tx_buffer.tail; }
-static uint32_t txbuf_len() { return (tx_buffer.head-tx_buffer.tail)&(TXBUF_SIZE-1);}
-//static uint32_t rxbuf_free() { return RXBUF_SIZE-1-((rx_buffer.head-rx_buffer.tail)&(RXBUF_SIZE-1));}
-static uint32_t rxhead_next() { return (rx_buffer.head+1)%RXBUF_SIZE; }
-static uint32_t rxtail_next() { return (rx_buffer.tail+1)%RXBUF_SIZE; }
+static _Bool txbuf_is_full()  { return txhead_next() == tx_buffer.tail; }
+
+// Branchless, division-free length for any TXBUF_SIZE
+static uint32_t txbuf_len()
+{
+    uint32_t h = tx_buffer.head;
+    uint32_t t = tx_buffer.tail;
+    return (h - t) + (TXBUF_SIZE & -(uint32_t)(h < t));
+}
+
+static uint32_t rxhead_next() { return ring_next(rx_buffer.head, RXBUF_SIZE); }
+static uint32_t rxtail_next() { return ring_next(rx_buffer.tail, RXBUF_SIZE); }
 static _Bool rxbuf_is_empty() { return rx_buffer.head == rx_buffer.tail; }
-static _Bool rxbuf_is_full() { return rxhead_next() == rx_buffer.tail; }
+static _Bool rxbuf_is_full()  { return rxhead_next() == rx_buffer.tail; }
+
 /*
  * Prepare a descriptor on EP2 from TX Ring buf iff there is TX data and
  * buffer free and device enumerated
@@ -385,6 +386,7 @@ void USBCTRL_IRQ_Handler()
 	 */
 	if( ints_req  & USBCTRL_INTS_BUS_RESET_MASK )
 	{
+		usbctrl.sie_status_clr = USBCTRL_SIE_STATUS_BUS_RESET_MASK;
 		//reset address
 		usbctrl.addr_endp = 0;
 		usb_device.addr = 0;
@@ -402,6 +404,7 @@ void USBCTRL_IRQ_Handler()
 	if( ints_req & USBCTRL_INTS_BUFF_STATUS_MASK)
 	{
 		uint32_t ep_status = usbctrl.buff_status;
+		usbctrl.buff_status_clr = ep_status;
 		
 		//EP0 IN 
 		if( ep_status & USBCTRL_BUFF_STATUS_EP0_IN_MASK )
@@ -420,7 +423,8 @@ void USBCTRL_IRQ_Handler()
 		}
 		
 		//EP3 OUT is main data source from host
-		if( !(usbram.ep_buffer_ctrl[3].out[0] & 0x0400 ))
+		if (ep_status & USBCTRL_BUFF_STATUS_EP3_OUT_MASK)
+		//if( !(usbram.ep_buffer_ctrl[3].out[0] & 0x0400 ))
 		{
 			//expected to be less than 64
 			uint8_t byte_cnt = usbram.ep_buffer_ctrl[3].out[0] & 0x3ff;
@@ -439,6 +443,8 @@ void USBCTRL_IRQ_Handler()
 	 */
 	if( ints_req  & USBCTRL_INTS_SETUP_REQ_MASK )
 	{
+		usbctrl.sie_status_clr = USBCTRL_SIE_STATUS_SETUP_REC_MASK;
+
 		uint8_t desc_len = 0;
 		uint8_t const *desc_ptr=0;
 
@@ -500,8 +506,8 @@ void USBCTRL_IRQ_Handler()
 	//prepare an out packet if necessary and enumerated
 	prepare_out_to_host();
 	//Everything has been handled so ACK IRQ 
-	usbctrl.buff_status_clr = 0xFFFFFFFF;
-	usbctrl.sie_status_clr = 0xFFFFFFFF;
+	//usbctrl.buff_status_clr = 0xFFFFFFFF;
+	//usbctrl.sie_status_clr = 0xFFFFFFFF;
 }
 
 void configure_usbcdc()
