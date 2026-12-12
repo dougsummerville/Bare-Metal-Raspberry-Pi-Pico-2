@@ -26,35 +26,51 @@
 #include <rp2350/pll.h>
 #include <rp2350/resets.h>
 #include <rp2350/xosc.h>
+#include "led.h"
 
 #include <stdint.h>
-#define RAMSIZE 520*1024
-//Segment Locations
-extern char __bss[RAMSIZE], __ebss[];
-extern char __data[RAMSIZE], __edata[], __data_lma[RAMSIZE];
+extern uint32_t _sidata, _sdata, _edata;
+extern uint32_t __bss_start__, __bss_end__;
+
+extern void main();
+extern void __libc_init_array();
+
+#ifdef USE_NEWLIB
+extern void __libc_init_array(void);
+#endif
 
 //Functions provided
 static void _config_sys_clock();
 static void _config_ref_clock();
 
-//Functions needed
-extern void main();
+void RESET_Handler()
+{
+	uint32_t *src = &_sidata;
+	uint32_t *dst = &_sdata;
+	while (dst < &_edata) {
+		*dst++ = *src++;
+	}
 
-void _crt0(){
+	dst = &__bss_start__;
+	while (dst < &__bss_end__) {
+		*dst++ = 0;
+	}
 	_config_sys_clock();
 	_config_ref_clock();
+#ifdef USE_FPU	
+	m33.cpacr |= (0xFu << 20);
+	__asm__ volatile ("dsb \n isb");
+#endif
 
-	/*Copy DATA segment*/
-	char *to= __data;
-	char *from= __data_lma;
-	while( to < __edata )
-		*to++ = *from++;
-	/*Clear BSS segment*/
-	to = __bss;
-	while( to < __ebss)
-		*to++ = 0;
-	main();
+#ifdef USE_NEWLIB
+	__libc_init_array();
+#endif
+
+    main();
+
+    while (1) { __asm__ volatile ("wfi"); }
 }
+
 static void _config_ref_clock()
 {
 	//Clock to timers and tick generators
@@ -68,8 +84,7 @@ static void _config_sys_clock()
 	clocks.clk_sys_resus_ctrl = 0;
 
 	//Turn on the XOSC and wait for it to stabilize
-	xosc.ctrl =  XOSC_CTRL_FREQ_RANGE(0xaa0);	
-	xosc.ctrl = XOSC_CTRL_ENABLE(0xfab) ;	
+	xosc.ctrl =  XOSC_CTRL_FREQ_RANGE(0xaa0) | XOSC_CTRL_ENABLE(0xfab) ;	
 	while( ((xosc.status) & XOSC_STATUS_STABLE_MASK) == 0 )
 		continue;
 	
@@ -83,7 +98,7 @@ static void _config_sys_clock()
 	//switch the glitchless mux to ref
 	clocks.clk_sys_ctrl_clr =  CLOCKS_CLK_SYS_CTRL_SRC_MASK  ;
 	//poll the SELECTED register until the switch is completed
-	while( !(clocks.clk_sys_selected ) )
+	while ((clocks.clk_sys_selected & (1<<0)) == 0)
 		continue;
 	/*
 	//config SYS PLL for 150 MHz CPU clock
@@ -122,7 +137,7 @@ static void _config_sys_clock()
 	//switch the glitchless mux back to the aux mux
 	clocks.clk_sys_ctrl_set  = CLOCKS_CLK_SYS_CTRL_SRC_MASK;
 	//wait for good measure
-	while( !(clocks.clk_sys_selected ) )
+	while( !(clocks.clk_sys_selected & (1<<1)) )
 		continue;
 	//Change divider to 1.0
 	clocks.clk_sys_div  =  CLOCKS_CLK_SYS_DIV_INT(1);
