@@ -20,7 +20,7 @@
  * IN THE SOFTWARE.
  */
 
-/* Driver for Pico 2 onboard led
+/* Driver for Pico 2 onboard LED
  */
 
 #ifndef LED_H

@@ -20,7 +20,7 @@
  * IN THE SOFTWARE.
  */
 
-/* Driver for Pico 2 onboard led
+/* Driver for Pico 2 onboard LED
  * Limitations: will not work on Pico2W since LED is not GPIO connected
  */
 
