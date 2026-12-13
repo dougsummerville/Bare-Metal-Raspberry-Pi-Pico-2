@@ -4,6 +4,7 @@ import usb.util
 import struct
 import argparse
 import sys
+import time
 
 epo = None
 epi = None
@@ -22,7 +23,7 @@ class picobootCmd:
         self.args =args
     dMagic=0x431fd10b
     token   = 0
-    def encode(self,fmt):
+    def encode(self):
         match self.bCmdId:
             case 0x03 | 0x8b:
                 return struct.pack( "<IIBBHIIIII",self.dMagic, self.dToken, self.bCmdId, self.cmdSize, 0,self.dTransferLength, 
@@ -35,6 +36,9 @@ class picobootCmd:
                                    self.args[0], self.args[1], 0, 0)
             case 0x01:
                 return struct.pack( "<IIBBHIIIII",self.dMagic, self.dToken, self.bCmdId, 1, 0,0, self.args[0], 0,0,0)
+
+            case 0x06:
+                return struct.pack("<IIBBHIIIII", self.dMagic, self.dToken, self.bCmdId, 0, 0, 0, 0, 0, 0, 0)
                                    
             case _:
                 return None
@@ -54,20 +58,23 @@ def  memMap(addr, data):
 def picobootResetInterface():
     return dev.ctrl_transfer(0x41,0x41,0, 1, 0)
 
-def picobootWrite( cmd, retries=2):
-    count = 0
-    ret = None
-    while count < retries and ret != 32: 
+def picobootWrite(cmd, retries=2):
+    packet = cmd.encode()
+    for attempt in range(retries):
         try:
             if args.v:
-                print( "Trying to write to endpoint {ep}" )
-            ret=epo.write(cmd)
-        except usb.core.USBTimeoutError:
+                print(f"Writing command 0x{cmd.bCmdId:02x}")
+            return epo.write(packet)
+        except usb.core.USBError as e:
             if args.v:
-                print( "Write did not succeed.  Attempting to reset endpoint.")
+                print(f"Write failed ({e}). Resetting interface.")
             picobootResetInterface()
-            count = count + 1
-    return ret
+    return None
+
+def picobootStatus():
+    raw = dev.ctrl_transfer(0xC1, 0x42, 0, 1, 16)
+    token, status, cmdId, busy = struct.unpack("<IIBB6x", raw)
+    return f"token={token} cmd=0x{cmdId:02x} status={status} busy={busy}"
 
 def readMem(base, chunk, retries=3):
         ret=None
@@ -155,17 +162,29 @@ if args.exclusive:
         print( "Obtained exclusive Picoboot access.")
 
 if args.erase:
-    eraseCmd=picobootCmd(0x03, 8, 0, [0x10000000,0x00400000])
+    picobootResetInterface()
     try:
-        ret=picobootWrite( eraseCmd, 5)
-    except Exception as e:
-        print(f"A USB error occurred: {e}")
-        sys.exit(5)
-    if ret != 32:
-        print( "Erase flash did not succeed.")
+        picobootWrite(picobootCmd(0x06, 0, 0, []))
+        epi.read(64, timeout=3000)
+
+        start = time.time()
+        picobootWrite(picobootCmd(0x03, 8, 0, [0x10000000, 0x00400000]))
+        epi.read(64, timeout=60000)
+        print(f"Erase took {time.time() - start:.2f}s, {picobootStatus()}")
+
+        # check the start, second sector and last sector
+        #for addr in (0x10000000, 0x10001000, 0x103ff000):
+            #data = epi_data = readMem(addr, 256)
+            #if data is None:
+                #print(f"0x{addr:08x}: read failed")
+                #break
+            #epo.write(b'')   # acknowledge the read
+            #blank = all(b == 0xff for b in data)
+            #print(f"0x{addr:08x}: {'blank' if blank else 'NOT blank ' + bytes(data[:16]).hex(' ')}")
+    except usb.core.USBError as e:
+        print(f"Erase failed: {e}")
+        print(picobootStatus())
         sys.exit(4)
-    elif args.v:
-        print( "Flash Erase succeeded.")
 
 if args.read != None:
     saddr = None
