@@ -1,21 +1,66 @@
+/*
+ * Copyright (c) 2025-2027 Douglas H. Summerville, Binghamton University
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to
+ * deal in the Software without restriction, including without limitation the
+ * rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+ * sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+ * IN THE SOFTWARE.
+ */
+
+/* Simple test program for systick driver.
+ *
+ * Build Command: LIBS="systick.o pico2led.o" make test_systick.uf2
+ *
+ * Counter based FSM turns on LED every 1000 ms
+ * System time is use to turn it off every 1000 ms starting at 500 ms
+ * Result is 1Hz flashing LED
+ */
+
 #include "systick.h"
-#include "led.h"
+#include "pico2_led.h"
 #include <stdint.h>
 
-int main ( void )
+void main ( void )
 {
-	uint16_t cnt=0;
-	configure_systick();
-	configure_led();
+	configure_systick(1000);
+	configure_pico2_led();
+
+	uint16_t cntr;
+	uint64_t next_turn_off_time=500;
+
 	while(1)
 	{
 		if( !system_tick() )
 			continue;
-		if( ++cnt==500 )
+		//counter-based FSM
+		if( cntr==1000 )
 		{
-			toggle_led();
-			cnt=0;
+			turn_on_pico2_led();
+			cntr=0;
+		}
+		else
+		{
+			cntr++;
+		}
+		//time difference
+		if( get_system_time_us() >= next_turn_off_time )
+		{
+			next_turn_off_time += 1000;
+			turn_off_pico2_led();
 		}
 	}
-    return(0);
+
 }
