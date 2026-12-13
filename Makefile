@@ -26,7 +26,7 @@
 #Configurable Options
 ######################
 # Optimization Level
-OPTS = -Os 
+OPT_FLAGS = -Os 
 # EXECUTE_FROM can be flash, ram, or ram_only
 EXECUTE_FROM ?= flash
 # USE_LTO enables Link Time Optimization
@@ -46,11 +46,11 @@ VPATH = src:drivers:baremetal:lib
 LDFLAGS = 
 CFLAGS = -ffreestanding -mcpu=cortex-m33 \
 	 -std=c11 -pedantic -Wall -nostartfiles\
-	 $(INCLUDES) 
+	 $(INCLUDES) $(OPT_FLAGS)
 
 CXXFLAGS = -ffreestanding -mcpu=cortex-m33 \
 	 -std=c++11 -pedantic -Wall -nostartfiles\
-	 $(INCLUDES)
+	 $(INCLUDES) $(OPT_FLAGS)
 
 ifeq ($(USE_NEWLIB),1)
     CFLAGS += -flto -fdata-sections -ffunction-sections 
@@ -75,6 +75,10 @@ ifeq ($(USE_NEWLIB),1)
     CXXFLAGS += -DUSE_NEWLIB
     LDFLAGS  += -specs=nano.specs
     OBJS     += _newlib_stubs.o
+endif
+
+ifeq ($(EXECUTE_FROM),ram_only)
+    CFLAGS += -DCRT0_SKIP_MEM_INIT
 endif
 
 LINKSCRIPT=baremetal/_$(EXECUTE_FROM).ld 
