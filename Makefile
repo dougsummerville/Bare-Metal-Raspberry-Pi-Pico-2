@@ -95,10 +95,10 @@ clean:
 _crt0.o %_init.o: CFLAGS += -fno-lto -Wno-pedantic
 
 %.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(CFLAGS) -c -Wno-unused-function $< -o $@
 
 %.o: %.cpp
-	$(CXX) $(CXXFLAGS) -c $< -o $@
+	$(CXX) $(CXXFLAGS) -Wno-unused-function -c $< -o $@
 
 %.uf2: %.elf
 	$(ELF2UF2) -v $<
