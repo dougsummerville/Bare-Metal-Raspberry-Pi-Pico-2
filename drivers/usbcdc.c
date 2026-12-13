@@ -20,7 +20,10 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
+/*USB CDC class driver for pico2*/
+
 #include "usbcdc.h"
+#include <assert.h>
 #include <rp2350/resets.h>
 #include <rp2350/sio.h>
 #include <rp2350/io_bank0.h>
@@ -35,56 +38,79 @@
 #include <stdbool.h>
 #include <assert.h>
 
-#define min(A,B) ( (A)<(B) ? (A) : (B) )
-
 /******* Start of Configurable USB Stuff***********/
 
 //IRQ Priority
 #ifndef USB_IRQ_PRIORITY
 #define USB_IRQ_PRIORITY 1
 #endif
+static_assert(
+    USB_IRQ_PRIORITY >= 0 && USB_IRQ_PRIORITY <= 15,
+    "USB_IRQ_PRIORITY must be 0-15"
+);
 
 //Max Packet Size
-#define MAX_PACKET_SIZE 64  //8,16,32,64 
+#ifndef USB_MAX_PACKET_SIZE
+#define USB_MAX_PACKET_SIZE 64  //8,16,32,64 
+#endif
+static_assert( 
+    USB_MAX_PACKET_SIZE==8 
+  ||USB_MAX_PACKET_SIZE==16
+  ||USB_MAX_PACKET_SIZE==32 
+  ||USB_MAX_PACKET_SIZE==64,
+  "USB_MAX_PACKET_SIZE must be 8 or 16 or 32 or 64"
+);
 
 //define this to use remaining USB DPSRAM for ring buffers 
 //if set total buffer size cannot exceed remaining DPSRAM size (~3KiB)
-#define RING_BUFFERS_IN_DPSRAM
+#ifndef USB_RING_BUFFERS_IN_DPSRAM
+#define USB_RING_BUFFERS_IN_DPSRAM
+#endif
 
 //TX buffer must have length at least 2 but should be bigger
-////RX BUF must be at least 128
-#define TXBUF_SIZE 1720
-#define RXBUF_SIZE 1720
+//RX BUF must be at least 128
+//static_assert checks these below
+#ifndef USB_TXBUF_SIZE
+#define USB_TXBUF_SIZE 1720
+#endif
+
+#ifndef USB_RXBUF_SIZE
+#define USB_RXBUF_SIZE 1720
+#endif
+
+/******* END of Configurable USB Stuff***********/
+
+#define min(A,B) ( (A)<(B) ? (A) : (B) )
 
 static const uint8_t language_string_descriptor[4] = 
 { 
-	sizeof(language_string_descriptor), 0x03,
-	0x09, 0x04
+    sizeof(language_string_descriptor), 0x03,
+    0x09, 0x04
 };
 
 static const uint8_t manufacturer_string_descriptor[16] =
 {   
-	(uint8_t)sizeof(manufacturer_string_descriptor),0x03,
-	'B',0,
-	'U',0,
-	' ',0,
-	'E',0,
-	'C',0,
-	'E',0,
-	'.',0
+    (uint8_t)sizeof(manufacturer_string_descriptor),0x03,
+    'B',0,
+    'U',0,
+    ' ',0,
+    'E',0,
+    'C',0,
+    'E',0,
+    '.',0
 };
 
 static const uint8_t configuration_string_descriptor[18] =
 {   
-	(uint8_t)sizeof(configuration_string_descriptor),0x03,
-	'C',0,
-	'O',0,
-	'N',0,
-	'F',0,
-	'i',0,
-	'G',0,
-	'?',0,
-	'.',0
+    (uint8_t)sizeof(configuration_string_descriptor),0x03,
+    'C',0,
+    'O',0,
+    'N',0,
+    'F',0,
+    'i',0,
+    'G',0,
+    '?',0,
+    '.',0
 };
 
 //Table lookup for Get Descriptor
@@ -103,7 +129,7 @@ static const uint8_t device_descriptor[18] = {
     0x02, // Device class (02: communications
     0x00, // Device subclass
     0x00, // Device Protocol
-    MAX_PACKET_SIZE, // Maximum packet size target can process
+    USB_MAX_PACKET_SIZE, // Maximum packet size target can process
     0x28, // Vendor ID (lsB)
     0x0d, // Vendor ID (msB)
     0x04, // Product ID (lsb)
@@ -125,63 +151,63 @@ static const uint8_t config_descriptor[0x43] = {
 0x02,        // iConfiguration (String Index)
 0x80,        // bmAttributes
 0x32,        // bMaxPower 100mA
-	//Interface 1: Control
-	0x09,        // bLength
-	0x04,        // bDescriptorType (Interface)
-	0x00,        // bInterfaceNumber 0
-	0x00,        // bAlternateSetting
-	0x01,        // bNumEndpoints 1
-	0x02,        // bInterfaceClass (Communication)
-	0x02,        // bInterfaceSubClass (ACM
-	0x01,        // bInterfaceProtocol (AT Commands)
-	0x00,        // iInterface (String Index)
-	//Header Functional Desc
-	0x05, 0x24, 0x00, 0x10, 0x01, // (CS Interface)
-	0x05, 0x24, 0x01, 0x00, 0x01, //Call Mgmt FD
-	//0x05, 0x24, 0x01, 0x03, 0x02, //Call Mgmt FD
-	//0x04, 0x24, 0x02, 0x06, //ACM FD
-	0x04, 0x24, 0x02, 0x02, //ACM FD
-	//0x05, 0x24, 0x06, 0x02, 0x01, //Union FD
-	0x05, 0x24, 0x06, 0x00, 0x01, //Union FD
-		//EP 
-		0x07,        // bLength
-		0x05,        // bDescriptorType (Endpoint)
-		0x81,        // bEndpointAddress (IN/D2H)
-		0x03,        // bmAttributes (Interrupt)
-		0x08, 0x00,  // wMaxPacketSize 8
-		0xFF,        // bInterval 16 (unit depends on device speed)
-	//Interface 2: DATA
-	0x09,        // bLength
-	0x04,        // bDescriptorType (Interface)
-	0x01,        // bInterfaceNumber 1
-	0x00,        // bAlternateSetting
-	0x02,        // bNumEndpoints 2
-	0x0A,        // bInterfaceClass (CDC)
-	0x02,        // bInterfaceSubClass
-	0x00,        // bInterfaceProtocol
-	0x00,        // iInterface (String Index)
-		//EP 2
-		0x07,        // bLength
-		0x05,        // bDescriptorType (Endpoint)
-		0x82,        // bEndpointAddress (IN)
-		0x02,        // bmAttributes (Bulk)
-		MAX_PACKET_SIZE, 0x00,  // wMaxPacketSize 64
-		0x00,        // bInterval 0 (ignored)
-		//EP 3
-		0x07,        // bLength
-		0x05,        // bDescriptorType (Endpoint)
-		0x03,        // bEndpointAddress (OUT)
-		0x02,        // bmAttributes (Bulk)
-		0x40, 0x00,  // wMaxPacketSize 100
-		0x00,        // bInterval 0 (ignored)
+    //Interface 1: Control
+    0x09,        // bLength
+    0x04,        // bDescriptorType (Interface)
+    0x00,        // bInterfaceNumber 0
+    0x00,        // bAlternateSetting
+    0x01,        // bNumEndpoints 1
+    0x02,        // bInterfaceClass (Communication)
+    0x02,        // bInterfaceSubClass (ACM
+    0x01,        // bInterfaceProtocol (AT Commands)
+    0x00,        // iInterface (String Index)
+    //Header Functional Desc
+    0x05, 0x24, 0x00, 0x10, 0x01, // (CS Interface)
+    0x05, 0x24, 0x01, 0x00, 0x01, //Call Mgmt FD
+    //0x05, 0x24, 0x01, 0x03, 0x02, //Call Mgmt FD
+    //0x04, 0x24, 0x02, 0x06, //ACM FD
+    0x04, 0x24, 0x02, 0x02, //ACM FD
+    //0x05, 0x24, 0x06, 0x02, 0x01, //Union FD
+    0x05, 0x24, 0x06, 0x00, 0x01, //Union FD
+        //EP 
+        0x07,        // bLength
+        0x05,        // bDescriptorType (Endpoint)
+        0x81,        // bEndpointAddress (IN/D2H)
+        0x03,        // bmAttributes (Interrupt)
+        0x08, 0x00,  // wMaxPacketSize 8
+        0xFF,        // bInterval 16 (unit depends on device speed)
+    //Interface 2: DATA
+    0x09,        // bLength
+    0x04,        // bDescriptorType (Interface)
+    0x01,        // bInterfaceNumber 1
+    0x00,        // bAlternateSetting
+    0x02,        // bNumEndpoints 2
+    0x0A,        // bInterfaceClass (CDC)
+    0x02,        // bInterfaceSubClass
+    0x00,        // bInterfaceProtocol
+    0x00,        // iInterface (String Index)
+        //EP 2
+        0x07,        // bLength
+        0x05,        // bDescriptorType (Endpoint)
+        0x82,        // bEndpointAddress (IN)
+        0x02,        // bmAttributes (Bulk)
+        USB_MAX_PACKET_SIZE, 0x00,  // wMaxPacketSize 64
+        0x00,        // bInterval 0 (ignored)
+        //EP 3
+        0x07,        // bLength
+        0x05,        // bDescriptorType (Endpoint)
+        0x03,        // bEndpointAddress (OUT)
+        0x02,        // bmAttributes (Bulk)
+        0x40, 0x00,  // wMaxPacketSize 100
+        0x00,        // bInterval 0 (ignored)
 };
 
 
 static const uint8_t line_coding[7] = {
-		0x00, 0xc2, 0x01, 0x00, //115200
-		0x00, //number stop 1 1.5 2
-		0x00, //parity N O E M S
-		0x08  //data 5,6,7,8,16
+        0x00, 0xc2, 0x01, 0x00, //115200
+        0x00, //number stop 1 1.5 2
+        0x00, //parity N O E M S
+        0x08  //data 5,6,7,8,16
 };
 
 /*******END of Configurable USB Stuff***********/
@@ -202,60 +228,61 @@ static const uint8_t line_coding[7] = {
  * 
  */
 typedef struct{
-	uint32_t head, tail;
-	uint8_t buf[TXBUF_SIZE];
+    uint32_t head, tail;
+    uint8_t buf[USB_TXBUF_SIZE];
 } txbuf_t;
 typedef struct{
-	uint32_t head, tail;
-	uint8_t buf[RXBUF_SIZE];
+    uint32_t head, tail;
+    uint8_t buf[USB_RXBUF_SIZE];
 } rxbuf_t;
 
 typedef struct {
-		uint32_t bytes_remaining;
-		uint8_t const *source_data;
-		uint8_t *buffer;
-		_Bool data01;
+        uint32_t bytes_remaining;
+        uint8_t const *source_data;
+        uint8_t *buffer;
+        _Bool data01;
 } ep_state_t;
 
 #define NUM_DATA_BUFFERS 3
 #define NUM_ENDPOINTS 4
 typedef struct USB_RAM_MAP{
-	//EP Control Registers (EP0 space is used for setup packet
-	struct{
-		uint32_t in;
-		uint32_t out;
-	} __attribute__((packed)) ep_control_reg[16];
-	//Buffer Control Registers (datasheet recommends 16b writes)
-	struct{
-		uint16_t in[2]; 
-		uint16_t out[2];
-	} __attribute__((packed)) ep_buffer_ctrl[16];
-	//EP0 Buffer
-	uint8_t ep0_buffer[64];
-	//EP0 Opt Buffer (repurposed for device state below so marked const here)
-	uint8_t const ep0_buffer_opt[64];
-	//Space for data buffers
-	uint8_t  data_buffer[NUM_DATA_BUFFERS][64]; //multiples of 16x32 to keep 64B aligned
-	//Endpoint state
-	ep_state_t ep_state[NUM_ENDPOINTS];
-#ifdef RING_BUFFERS_IN_DPSRAM
-	//Rest is used for TX,RX Ring Buffers (should be at least 3kB left)
-	txbuf_t txbuf;
-	rxbuf_t rxbuf;
+    //EP Control Registers (EP0 space is used for setup packet
+    struct{
+        uint32_t in;
+        uint32_t out;
+    } __attribute__((packed)) ep_control_reg[16];
+    //Buffer Control Registers (datasheet recommends 16b writes)
+    struct{
+        uint16_t in[2]; 
+        uint16_t out[2];
+    } __attribute__((packed)) ep_buffer_ctrl[16];
+    //EP0 Buffer
+    uint8_t ep0_buffer[64];
+    //EP0 Opt Buffer (repurposed for device state below so marked const here)
+    uint8_t const ep0_buffer_opt[64];
+    //Space for data buffers
+    uint8_t  data_buffer[NUM_DATA_BUFFERS][64]; //multiples of 16x32 to keep 64B aligned
+    //Endpoint state
+    ep_state_t ep_state[NUM_ENDPOINTS];
+#ifdef USB_RING_BUFFERS_IN_DPSRAM
+    //Rest is used for TX,RX Ring Buffers (should be at least 3kB left)
+    txbuf_t txbuf;
+    rxbuf_t rxbuf;
 } usbram_t;
 #else
 } usbram_t;
 static txbuf_t txbuf;
 static rxbuf_t rxbuf;
 #endif
-static_assert(sizeof(usbram_t) <= 4096, "USB DPRAM exceeded. Undefine RING_BUFFERS_IN_DSPRAM"
-		" OR reduce RX_BUF_SIZE+TX_BUF_SIZE to less than 3072.");
+
+static_assert(sizeof(usbram_t) <= 4096, "USB DPRAM exceeded. Undefine USB_RING_BUFFERS_IN_DSPRAM"
+        " OR reduce USB_RXBUF_SIZE+USB_TXBUF_SIZE to less than 3072.");
 
 
 
 #define usbram (*(volatile usbram_t *)USB_DPRAM_OFFSET)
 
-#ifdef RING_BUFFERS_IN_DPSRAM
+#ifdef USB_RING_BUFFERS_IN_DPSRAM
 #define rx_buffer (usbram.rxbuf)
 #define tx_buffer (usbram.txbuf)
 #else
@@ -269,66 +296,65 @@ static uint32_t ring_next(uint32_t idx, uint32_t size)
     return (next == size) ? 0 : next;
 }
 
-static uint32_t txhead_next() { return ring_next(tx_buffer.head, TXBUF_SIZE); }
-static uint32_t txtail_next() { return ring_next(tx_buffer.tail, TXBUF_SIZE); }
-static _Bool txbuf_is_empty() { return tx_buffer.head == tx_buffer.tail; }
-static _Bool txbuf_is_full()  { return txhead_next() == tx_buffer.tail; }
+static uint32_t txhead_next( void ) { return ring_next(tx_buffer.head, USB_TXBUF_SIZE); }
+static uint32_t txtail_next( void ) { return ring_next(tx_buffer.tail, USB_TXBUF_SIZE); }
+static _Bool txbuf_is_empty( void ) { return tx_buffer.head == tx_buffer.tail; }
+static _Bool txbuf_is_full( void )  { return txhead_next() == tx_buffer.tail; }
 
-// Branchless, division-free length for any TXBUF_SIZE
-static uint32_t txbuf_len()
+static uint32_t txbuf_len( void )
 {
     uint32_t h = tx_buffer.head;
     uint32_t t = tx_buffer.tail;
-    return (h - t) + (TXBUF_SIZE & -(uint32_t)(h < t));
+    return (h - t) + (USB_TXBUF_SIZE & -(uint32_t)(h < t));
 }
 
-static uint32_t rxhead_next() { return ring_next(rx_buffer.head, RXBUF_SIZE); }
-static uint32_t rxtail_next() { return ring_next(rx_buffer.tail, RXBUF_SIZE); }
-static _Bool rxbuf_is_empty() { return rx_buffer.head == rx_buffer.tail; }
-static _Bool rxbuf_is_full()  { return rxhead_next() == rx_buffer.tail; }
+static uint32_t rxhead_next( void ) { return ring_next(rx_buffer.head, USB_RXBUF_SIZE); }
+static uint32_t rxtail_next( void ) { return ring_next(rx_buffer.tail, USB_RXBUF_SIZE); }
+static _Bool rxbuf_is_empty( void ) { return rx_buffer.head == rx_buffer.tail; }
+static _Bool rxbuf_is_full( void )  { return rxhead_next() == rx_buffer.tail; }
 
 /*
  * Prepare a descriptor on EP2 from TX Ring buf iff there is TX data and
  * buffer free and device enumerated
  */
-static void prepare_out_to_host()
+static void prepare_out_to_host( void )
 {
-	//since this is called for every putchar and every USB ISR
-	//try to make common case return first
-	if( txbuf_is_empty() || usbram.ep_buffer_ctrl[2].in[0] & (1<<15 ) || !usbcdc_is_enumerated() )
-		return;
-	uint8_t desc_len = min(MAX_PACKET_SIZE, txbuf_len());
-	for( unsigned i=0; i<desc_len; i++ )
-	{
-		usbram.ep_state[2].buffer[i]= tx_buffer.buf[tx_buffer.tail];
-		tx_buffer.tail = txtail_next();
-	}
-	uint16_t ctrl_val=desc_len + ((usbram.ep_state[2].data01) ? 0xA000 : 0x8000);
-	usbram.ep_buffer_ctrl[2].in[0] = ctrl_val;
-	usbram.ep_state[2].data01 = ! usbram.ep_state[2].data01;
-	usbram.ep_buffer_ctrl[2].in[0] = ctrl_val|0x0400; //available several cycles after
+    //since this is called for every putchar and every USB ISR
+    //try to make common case return first
+    if( txbuf_is_empty() || usbram.ep_buffer_ctrl[2].in[0] & (1<<15 ) || !usbcdc_is_enumerated() )
+        return;
+    uint8_t desc_len = min(USB_MAX_PACKET_SIZE, txbuf_len());
+    for( unsigned i=0; i<desc_len; i++ )
+    {
+        usbram.ep_state[2].buffer[i]= tx_buffer.buf[tx_buffer.tail];
+        tx_buffer.tail = txtail_next();
+    }
+    uint16_t ctrl_val=desc_len + ((usbram.ep_state[2].data01) ? 0xA000 : 0x8000);
+    usbram.ep_buffer_ctrl[2].in[0] = ctrl_val;
+    usbram.ep_state[2].data01 = ! usbram.ep_state[2].data01;
+    usbram.ep_buffer_ctrl[2].in[0] = ctrl_val|0x0400; //available several cycles after
 }
 
 
 /* Create struct to represent setup packet and map it to EP_CTRL_REG[0]
  */
 typedef struct {
-	union{
-		struct{
-			uint8_t bmRequestType;
-			uint8_t bRequest;
-		};
-		uint16_t wRequest;
+    union{
+        struct{
+            uint8_t bmRequestType;
+            uint8_t bRequest;
+        };
+        uint16_t wRequest;
 };
-	union{
-			uint16_t wValue;
-			struct{
-				uint8_t wValue_L;
-				uint8_t wValue_H;
-			};
-	};
-	uint16_t wIndex;
-	uint16_t wLength;	
+    union{
+            uint16_t wValue;
+            struct{
+                uint8_t wValue_L;
+                uint8_t wValue_H;
+            };
+    };
+    uint16_t wIndex;
+    uint16_t wLength;    
 } setup_pkt_t;
 
 #define setup_packet (*(volatile setup_pkt_t *)USB_DPRAM_OFFSET)
@@ -336,14 +362,14 @@ typedef struct {
 
 static void clear_ep_state( unsigned ep)
 {
-		usbram.ep_state[ep].data01=0;
-		usbram.ep_state[ep].bytes_remaining=0;
+        usbram.ep_state[ep].data01=0;
+        usbram.ep_state[ep].bytes_remaining=0;
 }
 
 /*USB Device state struct (placed in EP0 optional buffer up to 64B)
  */
 typedef struct{
-		uint8_t addr;
+        uint8_t addr;
 } usb_device_t;
 #define usb_device (*(usb_device_t *)(usbram.ep0_buffer_opt))
 
@@ -353,297 +379,290 @@ typedef struct{
  */
 static void free_ep_output_buf_and_toggle_data_sync( uint8_t ep )
 {
-	uint16_t ctrl_buf_reg_val = MAX_PACKET_SIZE + (usbram.ep_state[ep].data01 ? 0x2000 : 0x0000); //data01 bit
-	usbram.ep_buffer_ctrl[ep].out[0] = ctrl_buf_reg_val ;
-	usbram.ep_state[ep].data01 = !usbram.ep_state[ep].data01; //satisfies delay before setting AVAIL
-	usbram.ep_buffer_ctrl[ep].out[0] = (ctrl_buf_reg_val | 0x0400 ); //set AVAIL
+    uint16_t ctrl_buf_reg_val = USB_MAX_PACKET_SIZE + (usbram.ep_state[ep].data01 ? 0x2000 : 0x0000); //data01 bit
+    usbram.ep_buffer_ctrl[ep].out[0] = ctrl_buf_reg_val ;
+    usbram.ep_state[ep].data01 = !usbram.ep_state[ep].data01; //satisfies delay before setting AVAIL
+    usbram.ep_buffer_ctrl[ep].out[0] = (ctrl_buf_reg_val | 0x0400 ); //set AVAIL
 }
 
-/*Helper function to copy up to next MAX_PACKET_SIZE bytes to EP IN buffer
+/*Helper function to copy up to next USB_MAX_PACKET_SIZE bytes to EP IN buffer
  * and toggle the enpoiints DATA01 parity
  */
 static void prepare_in_buffer_on_ep( uint8_t ep )
 {
-	uint8_t desc_len = min( usbram.ep_state[ep].bytes_remaining, MAX_PACKET_SIZE);
-	usbram.ep_state[ep].bytes_remaining -= desc_len;
-	for( unsigned i=0; i<desc_len; i++ )
-		usbram.ep_state[ep].buffer[i]= *(usbram.ep_state[ep].source_data++);
+    uint8_t desc_len = min( usbram.ep_state[ep].bytes_remaining, USB_MAX_PACKET_SIZE);
+    usbram.ep_state[ep].bytes_remaining -= desc_len;
+    for( unsigned i=0; i<desc_len; i++ )
+        usbram.ep_state[ep].buffer[i]= *(usbram.ep_state[ep].source_data++);
 
-	uint16_t ctrl_val=desc_len + ((usbram.ep_state[ep].data01) ? 0xA000 : 0x8000);
-	usbram.ep_buffer_ctrl[ep].in[0] = ctrl_val;
-		usbram.ep_state[ep].data01 = ! usbram.ep_state[ep].data01;
-	usbram.ep_buffer_ctrl[ep].in[0] = ctrl_val|0x0400; //available several cycles after
+    uint16_t ctrl_val=desc_len + ((usbram.ep_state[ep].data01) ? 0xA000 : 0x8000);
+    usbram.ep_buffer_ctrl[ep].in[0] = ctrl_val;
+        usbram.ep_state[ep].data01 = ! usbram.ep_state[ep].data01;
+    usbram.ep_buffer_ctrl[ep].in[0] = ctrl_val|0x0400; //available several cycles after
 }
 
 
-/*USB ISR
- *
- */
-void USBCTRL_IRQ_Handler() 
+void USBCTRL_IRQ_Handler( void ) 
 {
-	uint32_t ints_req = usbctrl.ints; //read once saves repeated volatile loads
-	/*Received a USB reset 
-	 */
-	if( ints_req  & USBCTRL_INTS_BUS_RESET_MASK )
-	{
-		usbctrl.sie_status_clr = USBCTRL_SIE_STATUS_BUS_RESET_MASK;
-		//reset address
-		usbctrl.addr_endp = 0;
-		usb_device.addr = 0;
+    uint32_t ints_req = usbctrl.ints; //read once saves repeated volatile loads
+    /*Received a USB reset 
+     */
+    if( ints_req  & USBCTRL_INTS_BUS_RESET_MASK )
+    {
+        usbctrl.sie_status_clr = USBCTRL_SIE_STATUS_BUS_RESET_MASK;
+        //reset address
+        usbctrl.addr_endp = 0;
+        usb_device.addr = 0;
 
-		//clear state
-		for( unsigned i=0; i< NUM_ENDPOINTS; i++ )
-			clear_ep_state(i);
+        //clear state
+        for( unsigned i=0; i< NUM_ENDPOINTS; i++ )
+            clear_ep_state(i);
 
-		//EP3 is Bulk in need to prime RX buf
-		free_ep_output_buf_and_toggle_data_sync(3);
-	}
+        //EP3 is Bulk in need to prime RX buf
+        free_ep_output_buf_and_toggle_data_sync(3);
+    }
 
-	/*OUT received from host or IN to host completed
-	 */
-	if( ints_req & USBCTRL_INTS_BUFF_STATUS_MASK)
-	{
-		uint32_t ep_status = usbctrl.buff_status;
-		usbctrl.buff_status_clr = ep_status;
-		
-		//EP0 IN 
-		if( ep_status & USBCTRL_BUFF_STATUS_EP0_IN_MASK )
-		{
-			//Addr is set only after SetAddress; if set, just finished Status
-			//stage with old addr
-			if( usb_device.addr ) 
-			{
-				usbctrl.addr_endp = usb_device.addr;
-				usb_device.addr=0;
-			}
-			else if( usbram.ep_state[0].bytes_remaining ) 
-			{
-				prepare_in_buffer_on_ep(0);
-			}
-		}
-		
-		//EP3 OUT is main data source from host
-		if (ep_status & USBCTRL_BUFF_STATUS_EP3_OUT_MASK)
-		//if( !(usbram.ep_buffer_ctrl[3].out[0] & 0x0400 ))
-		{
-			//expected to be less than 64
-			uint8_t byte_cnt = usbram.ep_buffer_ctrl[3].out[0] & 0x3ff;
-			uint8_t i = 0;
-			while( i < byte_cnt && !rxbuf_is_full())
-			{
-				rx_buffer.buf[rx_buffer.head] = usbram.ep_state[3].buffer[i];
-				rx_buffer.head = rxhead_next();
-				i++;
-			}
-			free_ep_output_buf_and_toggle_data_sync(3);
-		}
-	}
+    /*OUT received from host or IN to host completed
+     */
+    if( ints_req & USBCTRL_INTS_BUFF_STATUS_MASK)
+    {
+        uint32_t ep_status = usbctrl.buff_status;
+        usbctrl.buff_status_clr = ep_status;
+        
+        //EP0 IN 
+        if( ep_status & USBCTRL_BUFF_STATUS_EP0_IN_MASK )
+        {
+            //Addr is set only after SetAddress; if set, just finished Status
+            //stage with old addr
+            if( usb_device.addr ) 
+            {
+                usbctrl.addr_endp = usb_device.addr;
+                usb_device.addr=0;
+            }
+            else if( usbram.ep_state[0].bytes_remaining ) 
+            {
+                prepare_in_buffer_on_ep(0);
+            }
+        }
+        
+        //EP3 OUT is main data source from host
+        if (ep_status & USBCTRL_BUFF_STATUS_EP3_OUT_MASK)
+        //if( !(usbram.ep_buffer_ctrl[3].out[0] & 0x0400 ))
+        {
+            //expected to be less than 64
+            uint8_t byte_cnt = usbram.ep_buffer_ctrl[3].out[0] & 0x3ff;
+            uint8_t i = 0;
+            while( i < byte_cnt && !rxbuf_is_full())
+            {
+                rx_buffer.buf[rx_buffer.head] = usbram.ep_state[3].buffer[i];
+                rx_buffer.head = rxhead_next();
+                i++;
+            }
+            free_ep_output_buf_and_toggle_data_sync(3);
+        }
+    }
 
-	/*Setup packet received
-	 */
-	if( ints_req  & USBCTRL_INTS_SETUP_REQ_MASK )
-	{
-		usbctrl.sie_status_clr = USBCTRL_SIE_STATUS_SETUP_REC_MASK;
+    /*Setup packet received
+     */
+    if( ints_req  & USBCTRL_INTS_SETUP_REQ_MASK )
+    {
+        usbctrl.sie_status_clr = USBCTRL_SIE_STATUS_SETUP_REC_MASK;
 
-		uint8_t desc_len = 0;
-		uint8_t const *desc_ptr=0;
+        uint8_t desc_len = 0;
+        uint8_t const *desc_ptr=0;
 
-		//if we're receiving a setup and there is still data waiting to be sent
-		//something went wrong. Throw away remaining data.
-		usbram.ep_state[0].data01=1;
-		usbram.ep_state[0].bytes_remaining=0;
+        //if we're receiving a setup and there is still data waiting to be sent
+        //something went wrong. Throw away remaining data.
+        usbram.ep_state[0].data01=1;
+        usbram.ep_state[0].bytes_remaining=0;
 
-		//there may be an out stage (e.g. set line coding)
-		usbram.ep_buffer_ctrl[0].out[0] = 0x2400; //DATA1
+        //there may be an out stage (e.g. set line coding)
+        usbram.ep_buffer_ctrl[0].out[0] = 0x2400; //DATA1
 
-		//parse the packet
-		switch( setup_packet.wRequest )
-		{
-		case 0x0680: //Std Dev- Get Descriptor
-			switch( setup_packet.wValue_H  )
-			{
-			case 0x01: //device
-				desc_ptr=device_descriptor;
-				desc_len=sizeof(device_descriptor);
-				break;
-			case 0x02: //config
-				desc_ptr=config_descriptor;
-				desc_len = sizeof(config_descriptor);
-				break;
-			case 0x03: //string
-				if( setup_packet.wValue_L< NUM_STRING_DESCRIPTORS )
-				{
-					desc_ptr=desc_table[setup_packet.wValue_L];
-					desc_len=desc_ptr[0];
-				}
-				else
-					; // STALL? Has not happened yet
-				break;
-			}
-			break;
-		case 0x0500: //Std Dev- Set Address
-			usb_device.addr = setup_packet.wValue&0xff;
-			//zero len status will be sent
-			break;
-		case 0x0102: //CDC Set Communications Feature
-		case 0x2021: //Class Interface Set line coding
-		case 0x2221: //Class Interface Set line state
-		case 0x0900: //Std Dev- Set Config
-			//zero len status will be sent
-			break;
-		case 0x21A1: //Class Interface Get Line Coding
-			desc_ptr = line_coding;
-			desc_len = sizeof(line_coding);
-			break;
-		}
+        //parse the packet
+        switch( setup_packet.wRequest )
+        {
+        case 0x0680: //Std Dev- Get Descriptor
+            switch( setup_packet.wValue_H  )
+            {
+            case 0x01: //device
+                desc_ptr=device_descriptor;
+                desc_len=sizeof(device_descriptor);
+                break;
+            case 0x02: //config
+                desc_ptr=config_descriptor;
+                desc_len = sizeof(config_descriptor);
+                break;
+            case 0x03: //string
+                if( setup_packet.wValue_L< NUM_STRING_DESCRIPTORS )
+                {
+                    desc_ptr=desc_table[setup_packet.wValue_L];
+                    desc_len=desc_ptr[0];
+                }
+                else
+                    ; // STALL? Has not happened yet
+                break;
+            }
+            break;
+        case 0x0500: //Std Dev- Set Address
+            usb_device.addr = setup_packet.wValue&0xff;
+            //zero len status will be sent
+            break;
+        case 0x0102: //CDC Set Communications Feature
+        case 0x2021: //Class Interface Set line coding
+        case 0x2221: //Class Interface Set line state
+        case 0x0900: //Std Dev- Set Config
+            //zero len status will be sent
+            break;
+        case 0x21A1: //Class Interface Get Line Coding
+            desc_ptr = line_coding;
+            desc_len = sizeof(line_coding);
+            break;
+        }
 
-		//Simplify code by always preparing IN packet (no harm if not needed)
-		//If desc_len==0, a zero-length status packet will be generated
-		usbram.ep_state[0].bytes_remaining= min(desc_len,setup_packet.wLength);
-		usbram.ep_state[0].source_data = desc_ptr;
-		prepare_in_buffer_on_ep(0);
-	}
-	//prepare an out packet if necessary and enumerated
-	prepare_out_to_host();
-	//Everything has been handled so ACK IRQ 
-	//usbctrl.buff_status_clr = 0xFFFFFFFF;
-	//usbctrl.sie_status_clr = 0xFFFFFFFF;
+        //Simplify code by always preparing IN packet (no harm if not needed)
+        //If desc_len==0, a zero-length status packet will be generated
+        usbram.ep_state[0].bytes_remaining= min(desc_len,setup_packet.wLength);
+        usbram.ep_state[0].source_data = desc_ptr;
+        prepare_in_buffer_on_ep(0);
+    }
+    prepare_out_to_host();
 }
 
-void configure_usbcdc()
+void configure_usbcdc( void )
 {
-	/*
-	 * USB PLL is configured to 144 MHz in _crt0
-	 */
-	//un-reset USB PLL and poll until reset is deasserted
+    /*
+     * USB PLL is configured to 144 MHz in _crt0
+     */
+    //un-reset USB PLL and poll until reset is deasserted
 
-	/*
-	 * Configure USB Clock
-	 */
+    /*
+     * Configure USB Clock
+     */
 
-	//Set auxsrc mux to 0 (USBPLL), Enable the clock, and wait for switch to finish
-	clocks.clk_usb_ctrl  = 
-		 CLOCKS_CLK_USB_CTRL_AUXSRC(0) 
-		|CLOCKS_CLK_USB_CTRL_ENABLE_MASK;
+    //Set auxsrc mux to 0 (USBPLL), Enable the clock, and wait for switch to finish
+    clocks.clk_usb_ctrl  = 
+         CLOCKS_CLK_USB_CTRL_AUXSRC(0) 
+        |CLOCKS_CLK_USB_CTRL_ENABLE_MASK;
 
-	while( !(clocks.clk_usb_selected & 0x1) )
-		continue;
-	
-	//Change divider to 1.0
-	clocks.clk_usb_div  =  CLOCKS_CLK_USB_DIV_INT(3);
-	
-	/*
-	 * USB Config
-	 */
+    while( !(clocks.clk_usb_selected & 0x1) )
+        continue;
+    
+    //Change divider to 1.0
+    clocks.clk_usb_div  =  CLOCKS_CLK_USB_DIV_INT(3);
+    
+    /*
+     * USB Config
+     */
 
-	//Pull USB out of reset and wait until deasserted
-	resets.reset_clr = RESETS_RESET_USBCTRL_MASK;
+    //Pull USB out of reset and wait until deasserted
+    resets.reset_clr = RESETS_RESET_USBCTRL_MASK;
 
-	while(! (resets.reset_done & RESETS_RESET_USBCTRL_MASK))
-		continue;
-	
-	//Clear USB DPRAM (resets ring buffers as well)
-	for(uint32_t i=0; i<4096/4; i++ )
-		((uint32_t *)USB_DPRAM_OFFSET)[i]=0;
-		
-	//Enable USB IRQ (5) and set priority, clear pending for good measure
-	m33.nvic_iser0 = (1<<14);
-	m33.nvic_ipr3 = (m33.nvic_ipr3 & ~ M33_NVIC_IPR3_PRI_N2_MASK) | M33_NVIC_IPR3_PRI_N2(USB_IRQ_PRIORITY); 
-	m33.nvic_icpr0 = (1<<14);
+    while(! (resets.reset_done & RESETS_RESET_USBCTRL_MASK))
+        continue;
+    
+    //Clear USB DPRAM (resets ring buffers as well)
+    for(uint32_t i=0; i<4096/4; i++ )
+        ((uint32_t *)USB_DPRAM_OFFSET)[i]=0;
+        
+    //Enable USB IRQ (5) and set priority, clear pending for good measure
+    m33.nvic_iser0 = (1<<14);
+    m33.nvic_ipr3 = (m33.nvic_ipr3 & ~ M33_NVIC_IPR3_PRI_N2_MASK) | M33_NVIC_IPR3_PRI_N2(USB_IRQ_PRIORITY); 
+    m33.nvic_icpr0 = (1<<14);
 
-	//connect usb to phy (should be by default)
-	usbctrl.usb_muxing = 
-		 USBCTRL_USB_MUXING_TO_PHY(1) 
-		|USBCTRL_USB_MUXING_SOFTCON(1);
-	usbctrl.usb_pwr = 
-		 USBCTRL_USB_PWR_VBUS_DETECT(1)
-		|USBCTRL_USB_PWR_VBUS_DETECT_OVERRIDE_EN(1);
+    //connect usb to phy (should be by default)
+    usbctrl.usb_muxing = 
+         USBCTRL_USB_MUXING_TO_PHY(1) 
+        |USBCTRL_USB_MUXING_SOFTCON(1);
+    usbctrl.usb_pwr = 
+         USBCTRL_USB_PWR_VBUS_DETECT(1)
+        |USBCTRL_USB_PWR_VBUS_DETECT_OVERRIDE_EN(1);
 
-	//Enable controller in device mode
-	usbctrl.main_ctrl = USBCTRL_MAIN_CTRL_CONTROLLER_EN(1) ;
+    //Enable controller in device mode
+    usbctrl.main_ctrl = USBCTRL_MAIN_CTRL_CONTROLLER_EN(1) ;
 
-	//IRQ enabled for endpoint 0
-	usbctrl.sie_ctrl = USBCTRL_SIE_CTRL_EP0_INT_1BUF(1)
-		| USBCTRL_SIE_CTRL_RPU_OPT_MASK;
+    //IRQ enabled for endpoint 0
+    usbctrl.sie_ctrl = USBCTRL_SIE_CTRL_EP0_INT_1BUF(1)
+        | USBCTRL_SIE_CTRL_RPU_OPT_MASK;
 
-	usbctrl.inte_set = 
-		 USBCTRL_INTE_BUS_RESET(1)
-	 	|USBCTRL_INTE_SETUP_REQ(1)
-		|USBCTRL_INTE_BUFF_STATUS(1);
-	/*
-	 * Set up endpoints
-	 */
-	//EP0
-	usbram.ep_state[0].buffer=(uint8_t *)usbram.ep0_buffer;
-	//EP1 in is for control interface
-	usbram.ep_control_reg[1].in = 
-			 (1<<31)  //Endpoint Enable
-			|(0<<30)  //Single Buffered
-			|(1<<29)  //Enable IRQ every xfer
-			|(0<<28)  //No Double Buffered IRQ
-			|(0<<26)  //2-bit Control Endpoint Type (CONTROL:0)
-			|(0<<18)  //Reserved
-			|(0<<17)  //IRQ on Stall
-			|(0<<26)  //IRQ on NAK
-			|USBRAM_OFFSET(usbram.data_buffer[0]);
-	//NO Transfers will occur on EP1
-	usbram.ep_state[1].buffer = (uint8_t *) usbram.data_buffer[0];
+    usbctrl.inte_set = 
+         USBCTRL_INTE_BUS_RESET(1)
+         |USBCTRL_INTE_SETUP_REQ(1)
+        |USBCTRL_INTE_BUFF_STATUS(1);
+    /*
+     * Set up endpoints
+     */
+    //EP0
+    usbram.ep_state[0].buffer=(uint8_t *)usbram.ep0_buffer;
+    //EP1 in is for control interface
+    usbram.ep_control_reg[1].in = 
+             (1<<31)  //Endpoint Enable
+            |(0<<30)  //Single Buffered
+            |(1<<29)  //Enable IRQ every xfer
+            |(0<<28)  //No Double Buffered IRQ
+            |(0<<26)  //2-bit Control Endpoint Type (CONTROL:0)
+            |(0<<18)  //Reserved
+            |(0<<17)  //IRQ on Stall
+            |(0<<26)  //IRQ on NAK
+            |USBRAM_OFFSET(usbram.data_buffer[0]);
+    //NO Transfers will occur on EP1
+    usbram.ep_state[1].buffer = (uint8_t *) usbram.data_buffer[0];
 
-	//EP2 in is for bulk IN
-	usbram.ep_control_reg[2].in = 
-			 (1<<31)  //Endpoint Enable
-			|(0<<30)  //Single Buffered
-			|(1<<29)  //Enable IRQ every xfer
-			|(0<<28)  //No Double Buffered IRQ
-			|(2<<26)  //2-bit Control Endpoint Type (BULK:2)
-			|(0<<18)  //Reserved
-			|(0<<17)  //IRQ on Stall
-			|(0<<26)  //IRQ on NAK
-			|USBRAM_OFFSET(usbram.data_buffer[1]);
-	usbram.ep_state[2].buffer = (uint8_t *) usbram.data_buffer[1];
-	//EP3 in is for bulk out
-	usbram.ep_control_reg[3].out = 
-			 (1<<31)  //Endpoint Enable
-			|(0<<30)  //Single Buffered
-			|(1<<29)  //Enable IRQ every xfer
-			|(0<<28)  //No Double Buffered IRQ
-			|(2<<26)  //2-bit Control Endpoint Type (BULK:2)
-			|(0<<18)  //Reserved
-			|(0<<17)  //IRQ on Stall
-			|(0<<26)  //IRQ on NAK
-			|USBRAM_OFFSET(usbram.data_buffer[2]);
-	usbram.ep_state[3].buffer = (uint8_t *) usbram.data_buffer[2];
+    //EP2 in is for bulk IN
+    usbram.ep_control_reg[2].in = 
+             (1<<31)  //Endpoint Enable
+            |(0<<30)  //Single Buffered
+            |(1<<29)  //Enable IRQ every xfer
+            |(0<<28)  //No Double Buffered IRQ
+            |(2<<26)  //2-bit Control Endpoint Type (BULK:2)
+            |(0<<18)  //Reserved
+            |(0<<17)  //IRQ on Stall
+            |(0<<26)  //IRQ on NAK
+            |USBRAM_OFFSET(usbram.data_buffer[1]);
+    usbram.ep_state[2].buffer = (uint8_t *) usbram.data_buffer[1];
+    //EP3 in is for bulk out
+    usbram.ep_control_reg[3].out = 
+             (1<<31)  //Endpoint Enable
+            |(0<<30)  //Single Buffered
+            |(1<<29)  //Enable IRQ every xfer
+            |(0<<28)  //No Double Buffered IRQ
+            |(2<<26)  //2-bit Control Endpoint Type (BULK:2)
+            |(0<<18)  //Reserved
+            |(0<<17)  //IRQ on Stall
+            |(0<<26)  //IRQ on NAK
+            |USBRAM_OFFSET(usbram.data_buffer[2]);
+    usbram.ep_state[3].buffer = (uint8_t *) usbram.data_buffer[2];
 
-	//enable pull-ups to signal connect to host
-	usbctrl.sie_ctrl_set = USBCTRL_SIE_CTRL_PULLUP_EN(1);
+    //enable pull-ups to signal connect to host
+    usbctrl.sie_ctrl_set = USBCTRL_SIE_CTRL_PULLUP_EN(1);
 }
 
 int usbcdc_getchar(char *c)
 {
-	_Bool retval=1;
-	if( rxbuf_is_empty() )
-		retval=0;
-	else
-	{
-		*c = rx_buffer.buf[rx_buffer.tail];
-		rx_buffer.tail = rxtail_next();
-	}
-	return retval;
+    _Bool retval=1;
+    if( rxbuf_is_empty() )
+        retval=0;
+    else
+    {
+        *c = rx_buffer.buf[rx_buffer.tail];
+        rx_buffer.tail = rxtail_next();
+    }
+    return retval;
 }
 int usbcdc_putchar( char c)
 {
-	if( txbuf_is_full() )
-		return 0;
-	uint32_t primask;
-	__asm__ volatile ("MRS %0, primask" : "=r" (primask) );
-	__asm__ volatile ("CPSID I");
-	tx_buffer.buf[tx_buffer.head] = c;
-	tx_buffer.head = txhead_next();
-	prepare_out_to_host();
-	__asm__ volatile ("MSR primask, %0" : : "r" (primask) );
-	return 1;
+    if( txbuf_is_full() )
+        return 0;
+    uint32_t primask;
+    __asm__ volatile ("MRS %0, primask" : "=r" (primask) );
+    __asm__ volatile ("CPSID I");
+    tx_buffer.buf[tx_buffer.head] = c;
+    tx_buffer.head = txhead_next();
+    prepare_out_to_host();
+    __asm__ volatile ("MSR primask, %0" : : "r" (primask) );
+    return 1;
 }
-_Bool usbcdc_is_enumerated()
+_Bool usbcdc_is_enumerated( void )
 {
-	return usbctrl.addr_endp != 0 ;
+    return usbctrl.addr_endp != 0 ;
 }

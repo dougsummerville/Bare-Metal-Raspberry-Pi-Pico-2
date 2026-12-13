@@ -24,8 +24,8 @@
 #define USB_CDC_H
 #include <stdbool.h>
 
-void configure_usbcdc();
-_Bool usbcdc_is_enumerated();
+void configure_usbcdc( void );
+_Bool usbcdc_is_enumerated( void );
 int usbcdc_getchar( char *c);
 int usbcdc_putchar( char c);
 
