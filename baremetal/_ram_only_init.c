@@ -26,13 +26,14 @@
 
 
 //Needs 
-extern void __stack_top();
-extern void _crt0();
+extern uint32_t __stack;
+extern void crt0( void );
+
 //Provides
 
 void __attribute__ ((section(".init"))) _system_entry_point()
 {
-	_crt0();
+	crt0();
 }
 
 void _DEFAULT_Handler() 
@@ -105,7 +106,7 @@ void __attribute__ ((weak, alias("_DEFAULT_Handler"))) SPARE_IRQ_5_Handler();
 #define RESERVED ((void (*)())0x44565352) //ASCII RSVD
 void (* const _InterruptVector[])() __attribute__ ((section(".vector_table"))) =  
 {
-	&__stack_top, // Initial stack pointer
+	(void(*)())&__stack, // Initial stack pointer
 	&_system_entry_point,// Reset handler
 	NMI_Handler, //NMI
 	HARDFAULT_Handler, //HardFault

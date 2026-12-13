@@ -26,9 +26,8 @@
 #include <rp2350/pll.h>
 #include <rp2350/resets.h>
 #include <rp2350/xosc.h>
-#include "led.h"
-
 #include <stdint.h>
+
 extern uint32_t _sidata, _sdata, _edata;
 extern uint32_t __bss_start__, __bss_end__;
 
@@ -43,8 +42,9 @@ extern void __libc_init_array(void);
 static void _config_sys_clock();
 static void _config_ref_clock();
 
-void RESET_Handler()
+void crt0()
 {
+#ifndef CRT0_SKIP_MEM_INIT
 	uint32_t *src = &_sidata;
 	uint32_t *dst = &_sdata;
 	while (dst < &_edata) {
@@ -55,6 +55,8 @@ void RESET_Handler()
 	while (dst < &__bss_end__) {
 		*dst++ = 0;
 	}
+#endif
+
 	_config_sys_clock();
 	_config_ref_clock();
 #ifdef USE_FPU	

@@ -1,6 +1,6 @@
 /* Linker Script for Bare Metal Pi Pico 2 with copy-to-ram bootloader
  *
- * Copyright (c) 2025 Douglas H. Summerville, Binghamton University 
+ * Copyright (c) 2025-2027 Douglas H. Summerville, Binghamton University 
  *
  * Permission is hereby granted, free of charge, to any person obtaining a 
  * copy of this software and associated documentation files (the "Software"),
@@ -20,55 +20,70 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
  * DEALINGS IN THE SOFTWARE.
  */
-
 MEMORY
 {
   FLASH (rx)  : ORIGIN = 0x10000000,  LENGTH = 4M 
   RAM   (rwx) : ORIGIN = 0x20000000,  LENGTH = 520K
 }
 
-/*Map sections to memory*/
 SECTIONS
 {
-	__stack_top = ORIGIN(RAM) + LENGTH(RAM);
+    .boot : {
+        KEEP(*_ram_init.o(.init_vector))
+        KEEP(*_ram_init.o(.init))
+        KEEP(*_ram_init.o(.start_block*))
+        . = ALIGN(4);
+    } > FLASH
 
-	.boot : {
-		KEEP(_ram_init.o(.init_vector))
-		KEEP(_ram_init.o(.init))
-		KEEP(_ram_init.o(.start_block*))
-	} > FLASH
-
-	RODATA : {
-		*(.rodata) 
-		*(.rodata*) 
-	} > FLASH
-
-	.symbol : {
-	} > FLASH
-
-	TEXT : {
-		__text_lma = LOADADDR(TEXT);
-		__text = .;
-		KEEP(_ram_init.o(.vector_table))
-		*(.text*)
-		__etext = .;
-	} >RAM AT> FLASH
-	
-	DATA : {
-		__data_lma = LOADADDR(DATA);
-		__data = .;
-		*(.data*)
-		__edata = .;
-	} >RAM AT> FLASH
-
-	BSS (COPY):
-	{
-		__bss = .;
-		*(.bss*)
-	} > RAM
-	__ebss = .;
-	__end = .;
-
+    /* 2. Application Code & Read-Only Data (Stored in Flash, runs in RAM) */
+    .text : {
+        . = ALIGN(4);
+        _stext = .;
+        *(EXCLUDE_FILE(*_ram_init.o) .text*)
+        
+        . = ALIGN(4);
+        PROVIDE_HIDDEN(__preinit_array_start = .);
+        KEEP(*(.preinit_array*))
+        PROVIDE_HIDDEN(__preinit_array_end = .);
+        
+        . = ALIGN(4);
+        PROVIDE_HIDDEN(__init_array_start = .);
+        KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*)))
+        KEEP(*(.init_array*))
+        PROVIDE_HIDDEN(__init_array_end = .);
+        
+        *(EXCLUDE_FILE(*_ram_init.o) .rodata*)
+        . = ALIGN(4);
+        _etext = .;
+    } > RAM AT > FLASH
+    _sitext = LOADADDR(.text);
     
+    /* 3. Initialized Data (Stored in Flash, runs in RAM) */
+    .data : {
+        . = ALIGN(4);
+        _sdata = .;
+        *(.data*)
+        . = ALIGN(4);
+        _edata = .;
+    } > RAM AT > FLASH
+    _sidata = LOADADDR(.data);
+
+    /* 4. Uninitialized Data (Allocated in RAM only) */
+    .bss (NOLOAD) : {
+        . = ALIGN(4);
+        __bss_start__ = .;
+        __bss = .;
+        *(.bss*)
+        *(COMMON)
+        . = ALIGN(4);
+        __bss_end__ = .;
+        __ebss = .;
+    } > RAM
+
+    end = .;
+    _end = .;
+    __end = .;
+
+    __stack = ORIGIN(RAM) + LENGTH(RAM);
 }
-    
+

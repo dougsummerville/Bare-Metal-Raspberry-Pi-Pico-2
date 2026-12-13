@@ -23,42 +23,70 @@
 
 MEMORY
 {
-  RAM   (rwx) : ORIGIN = 0x20000000,  LENGTH = 520K
+  RAM (rwx) : ORIGIN = 0x20000000, LENGTH = 520K
 }
 
-/*Map sections to memory*/
+_Min_Stack_Size = 0x800; /* Reserve 2 KB minimum for stack */
+
 SECTIONS
 {
-	__stack_top = ORIGIN(RAM) + LENGTH(RAM);
+    .text : {
+        . = ALIGN(256);
+        KEEP(*(.vector_table))
+        KEEP(*(.start_block*))
+        KEEP(*(.init))
 
-	.boot : {
-		KEEP(_ram_only_init.o(.vector_table))
-		KEEP(_ram_only_init.o(.start_block*))
-		KEEP(_ram_only_init.o(.init))
-	} > RAM
+        . = ALIGN(4);
+        *(.text*)
 
-	TEXT : {
-		__text_lma = .;
-		__text = .;
-		*(.text*)
-		*(.rodata) 
-		*(.rodata*) 
-		__etext = .;
-	} >RAM
-	
-	DATA : {
-		__data_lma = .;
-		__data = .;
-		*(.data*)
-		__edata = .;
-	} >RAM 
+        . = ALIGN(4);
+        PROVIDE_HIDDEN(__preinit_array_start = .);
+        KEEP(*(.preinit_array*))
+        PROVIDE_HIDDEN(__preinit_array_end = .);
 
-	BSS (COPY):
-	{
-		__bss = .;
-		*(.bss*)
-	} > RAM
-	__ebss = .;
-	__end = .;
+        . = ALIGN(4);
+        PROVIDE_HIDDEN(__init_array_start = .);
+        KEEP(*(SORT_BY_INIT_PRIORITY(.init_array.*)))
+        KEEP(*(.init_array*))
+        PROVIDE_HIDDEN(__init_array_end = .);
+
+        *(.rodata*)
+        . = ALIGN(4);
+        __etext = .;
+    } > RAM
+
+    .data : {
+        . = ALIGN(4);
+        _sdata = .;
+        __data_start__ = .;
+        *(.data*)
+        . = ALIGN(4);
+        _edata = .;
+        __edata = .;
+        __data_end__ = .;
+    } > RAM
+
+    .bss (NOLOAD) : {
+        . = ALIGN(4);
+        __bss_start__ = .;
+        __bss = .;
+        *(.bss*)
+        *(COMMON)
+        . = ALIGN(4);
+        __bss_end__ = .;
+        __ebss = .;
+    } > RAM
+
+    /* Heap & Stack Space Check */
+    ._user_heap_stack (NOLOAD) : {
+        . = ALIGN(8);
+        end = .;
+        _end = .;
+        __end = .;
+        . = . + _Min_Stack_Size;
+        . = ALIGN(8);
+    } > RAM
+
+    __stack = ORIGIN(RAM) + LENGTH(RAM);
 }
-    
+

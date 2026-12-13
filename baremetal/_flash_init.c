@@ -26,9 +26,13 @@
 
 
 //Needs 
-extern void* __stack;
-extern void RESET_Handler();
+extern uint32_t __stack;
+extern void crt0( void );
 //Provides
+void __attribute__ ((section(".init"))) system_entry_point()
+{
+	crt0();
+}
 void _DEFAULT_Handler() 
 {
 	//Throw all peripherals into reset
@@ -100,7 +104,7 @@ void __attribute__ ((weak, alias("_DEFAULT_Handler"))) SPARE_IRQ_5_Handler();
 void (* const _InterruptVector[])() __attribute__ ((used,section(".vector_table"))) =  
 {
 	(void (*)() )&__stack, // Initial stack pointer
-	RESET_Handler,// Reset handler
+	system_entry_point,// Reset handler
 	NMI_Handler, //NMI
 	HARDFAULT_Handler, //HardFault
 	RESERVED,

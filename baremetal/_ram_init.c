@@ -1,6 +1,6 @@
 /* Execute From RAM Startup Sequence
  *
- * Copyright (c) 2025 Douglas H. Summerville, Binghamton University 
+ * Copyright (c) 2025-2027 Douglas H. Summerville, Binghamton University 
  *
  * Permission is hereby granted, free of charge, to any person obtaining a 
  * copy of this software and associated documentation files (the "Software"),
@@ -25,42 +25,40 @@
 #include <rp2350/m33.h>
 #include <stdint.h>
 
-#define RAMSIZE 520*1024
 //Needs 
-extern void* __stack;
-extern char __text_lma[RAMSIZE];
-extern char __text[RAMSIZE];
-extern char __etext[];
+extern uint32_t __stack;
+extern uint32_t _sitext, _stext, _etext;
+extern uint32_t _sidata, _sdata, _edata;
 
-extern void _crt0();
+
+extern void crt0();
+//
 //Provides
-void __INIT_Handler() ;
-void __system_entry_point();
-void (* _VectorTable[])();  
+static void INIT_Handler() ;
+static void system_entry_point();
+static void (* _VectorTable[])();  
 
 /*Only used during boot stage 2 in case of error copying to RAM*/
 void (*__init_vectors__[])() __attribute__ ((section(".init_vector"))) =  
 {
-	&__stack, // Initial stack pointer
-	&__system_entry_point,// Reset handler+thumb bit
-	__INIT_Handler, //NMI
-	__INIT_Handler //HardFault
+	(void (*)( void))&__stack, // Initial stack pointer
+	&system_entry_point,// Reset handler+thumb bit
+	INIT_Handler, //NMI
+	INIT_Handler //HardFault
 };
 
-void __attribute__ ((section(".init"))) __system_entry_point()
+void __attribute__ ((section(".init"))) system_entry_point()
 {
 	//copy text segment to RAM.  Rest done in crt0
-
-
-	char *from=__text_lma;
-	char *to=__text; 
-	while( to < __etext )
+	uint32_t *from=&_sitext;
+	uint32_t *to=&_stext; 
+	while( to < &_etext )
 		*to++=*from++;
 	m33.vtor = (uint32_t) _VectorTable;
-	_crt0();
+	crt0();
 }
 
-void __attribute__ ((section(".init"))) __INIT_Handler() 
+void __attribute__ ((section(".init"))) INIT_Handler() 
 {
 	//Throw all peripherals into reset
 	//resets.reset = 0x1FFFFFFF;
@@ -139,12 +137,12 @@ void __attribute__ ((weak, alias("_DEFAULT_Handler"))) SPARE_IRQ_4_Handler();
 void __attribute__ ((weak, alias("_DEFAULT_Handler"))) SPARE_IRQ_5_Handler();
 // Interrupt vector table: array of pointers to functions 
 #define RESERVED ((void(*)())0x44565352) //ASCII RSVD
-void (* _VectorTable[])() __attribute__ ((section(".vector_table"))) =  
+static void (* _VectorTable[])() __attribute__ ((section(".vector_table"))) =  
 {
 	//stacktop and system entry point are configured by the boot2 stage
 	//so technically these are not needed.  They are here for consistency
-	&__stack, // Initial stack pointer
-	&__system_entry_point,// Reset handler+thumb bit
+	(void (*)())&__stack, // Initial stack pointer
+	&system_entry_point,// Reset handler+thumb bit
 	NMI_Handler, //NMI
 	HARDFAULT_Handler, //HardFault
 	RESERVED,
