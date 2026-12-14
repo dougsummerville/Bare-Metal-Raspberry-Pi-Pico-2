@@ -44,8 +44,7 @@ void configure_pico2_led( void )
     while((RESETS_RESET_DONE & LED_RESETS ) != LED_RESETS )
         continue;
 
-    uint32_t volatile * const pad_config_regs = &PADS_BANK0_GPIO0;
-    pad_config_regs[PICO2_LED_POS] =  
+    PADS_BANK0_GPIO25=
         PADS_BANK0_GPIO0_OD(0) 
       | PADS_BANK0_GPIO0_IE(0) 
       | PADS_BANK0_GPIO0_DRIVE(0) 
@@ -54,14 +53,12 @@ void configure_pico2_led( void )
       | PADS_BANK0_GPIO0_SCHMITT(0) 
       | PADS_BANK0_GPIO0_SLEWFAST(0);
 
-    typedef struct { uint32_t status, ctrl;} gpio_regs_t;
-    gpio_regs_t *gpio_regs = (gpio_regs_t *)&IO_BANK0_GPIO0_STATUS;
-    gpio_regs[PICO2_LED_POS].ctrl =  
+    IO_BANK0_GPIO25_CTRL=  
         IO_BANK0_GPIO0_CTRL_IRQOVER(0)
-       |IO_BANK0_GPIO0_CTRL_INOVER(0)
-       |IO_BANK0_GPIO0_CTRL_OEOVER(0)
-       |IO_BANK0_GPIO0_CTRL_OUTOVER(0)
-       |IO_BANK0_GPIO0_CTRL_FUNCSEL(5);
+      | IO_BANK0_GPIO0_CTRL_INOVER(0)
+      | IO_BANK0_GPIO0_CTRL_OEOVER(0)
+      | IO_BANK0_GPIO0_CTRL_OUTOVER(0)
+      | IO_BANK0_GPIO0_CTRL_FUNCSEL(5);
 
     SIO_GPIO_OE_SET = (1<<PICO2_LED_POS);
 }
