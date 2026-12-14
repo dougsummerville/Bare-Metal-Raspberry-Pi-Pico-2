@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2025 Douglas H. Summerville, Binghamton University 
+ * Copyright (c) 2022-2027 Douglas H. Summerville, Binghamton University 
  *
  * Permission is hereby granted, free of charge, to any person obtaining a 
  * copy of this software and associated documentation files (the "Software"),
@@ -20,13 +20,18 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
+/*USB CDC class driver for pico2
+ */
+
 #ifndef USB_CDC_H
 #define USB_CDC_H
 #include <stdbool.h>
 
 void configure_usbcdc( void );
-_Bool usbcdc_is_enumerated( void );
+bool usbcdc_is_enumerated( void );
 int usbcdc_getchar( char *c);
 int usbcdc_putchar( char c);
+bool usbcdc_is_dtr_active( void );
+bool usbcdc_is_rts_active( void );
 
 #endif

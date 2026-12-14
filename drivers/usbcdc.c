@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2022-2025 Douglas H. Summerville, Binghamton University 
+ * Copyright (c) 2022-2027 Douglas H. Summerville, Binghamton University 
  *
  * Permission is hereby granted, free of charge, to any person obtaining a 
  * copy of this software and associated documentation files (the "Software"),
@@ -20,7 +20,11 @@
  * DEALINGS IN THE SOFTWARE.
  */
 
-/*USB CDC class driver for pico2*/
+/* USB CDC class driver for pico2
+ *
+ * Assumes usbpll is configured for 144 MHz
+ *
+ */
 
 #include "usbcdc.h"
 #include <assert.h>
@@ -37,6 +41,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <assert.h>
+#include "interrupt.h"
 
 /******* Start of Configurable USB Stuff***********/
 
@@ -68,19 +73,20 @@ static_assert(
 #endif
 
 //TX buffer must have length at least 2 but should be bigger
-//RX BUF must be at least 128
-//static_assert checks these below
 #ifndef USB_TXBUF_SIZE
 #define USB_TXBUF_SIZE 1720
 #endif
 
+static_assert( USB_TXBUF_SIZE >= 2, "USB TX Buffer must be at least 2");
+
+//RX BUF must be at least USB_MAX_PACKET_SIZE+1
 #ifndef USB_RXBUF_SIZE
 #define USB_RXBUF_SIZE 1720
 #endif
 
-/******* END of Configurable USB Stuff***********/
+static_assert( USB_RXBUF_SIZE >= USB_MAX_PACKET_SIZE+1, "USB RX Buffer must be at least 1+USB_MAX_PACKET_SIZE");
 
-#define min(A,B) ( (A)<(B) ? (A) : (B) )
+
 
 static const uint8_t language_string_descriptor[4] = 
 { 
@@ -113,6 +119,9 @@ static const uint8_t configuration_string_descriptor[18] =
     '.',0
 };
 
+/******* END of Configurable USB Stuff***********/
+
+#define min(A,B) ( (A)<(B) ? (A) : (B) )
 //Table lookup for Get Descriptor
 #define NUM_STRING_DESCRIPTORS 3
 const uint8_t * const desc_table[NUM_STRING_DESCRIPTORS] = {
@@ -164,10 +173,7 @@ static const uint8_t config_descriptor[0x43] = {
     //Header Functional Desc
     0x05, 0x24, 0x00, 0x10, 0x01, // (CS Interface)
     0x05, 0x24, 0x01, 0x00, 0x01, //Call Mgmt FD
-    //0x05, 0x24, 0x01, 0x03, 0x02, //Call Mgmt FD
-    //0x04, 0x24, 0x02, 0x06, //ACM FD
     0x04, 0x24, 0x02, 0x02, //ACM FD
-    //0x05, 0x24, 0x06, 0x02, 0x01, //Union FD
     0x05, 0x24, 0x06, 0x00, 0x01, //Union FD
         //EP 
         0x07,        // bLength
@@ -191,7 +197,7 @@ static const uint8_t config_descriptor[0x43] = {
         0x05,        // bDescriptorType (Endpoint)
         0x82,        // bEndpointAddress (IN)
         0x02,        // bmAttributes (Bulk)
-        USB_MAX_PACKET_SIZE, 0x00,  // wMaxPacketSize 64
+        USB_MAX_PACKET_SIZE, 0x00,  // wMaxPacketSize up to 64
         0x00,        // bInterval 0 (ignored)
         //EP 3
         0x07,        // bLength
@@ -240,7 +246,7 @@ typedef struct {
         uint32_t bytes_remaining;
         uint8_t const *source_data;
         uint8_t *buffer;
-        _Bool data01;
+        bool data01;
 } ep_state_t;
 
 #define NUM_DATA_BUFFERS 3
@@ -260,8 +266,9 @@ typedef struct USB_RAM_MAP{
     uint8_t ep0_buffer[64];
     //EP0 Opt Buffer (repurposed for device state below so marked const here)
     uint8_t const ep0_buffer_opt[64];
-    //Space for data buffers
-    uint8_t  data_buffer[NUM_DATA_BUFFERS][64]; //multiples of 16x32 to keep 64B aligned
+    //Space for data buffers.  Must be 64B aligned independent of USB_MAX_PACKET_SIZE
+    //Note that everything in struct is 64B aligned, so no alignment attribute used
+    uint8_t  data_buffer[NUM_DATA_BUFFERS][64]; 
     //Endpoint state
     ep_state_t ep_state[NUM_ENDPOINTS];
 #ifdef USB_RING_BUFFERS_IN_DPSRAM
@@ -277,8 +284,6 @@ static rxbuf_t rxbuf;
 
 static_assert(sizeof(usbram_t) <= 4096, "USB DPRAM exceeded. Undefine USB_RING_BUFFERS_IN_DSPRAM"
         " OR reduce USB_RXBUF_SIZE+USB_TXBUF_SIZE to less than 3072.");
-
-
 
 #define usbram (*(volatile usbram_t *)USB_DPRAM_OFFSET)
 
@@ -298,20 +303,27 @@ static uint32_t ring_next(uint32_t idx, uint32_t size)
 
 static uint32_t txhead_next( void ) { return ring_next(tx_buffer.head, USB_TXBUF_SIZE); }
 static uint32_t txtail_next( void ) { return ring_next(tx_buffer.tail, USB_TXBUF_SIZE); }
-static _Bool txbuf_is_empty( void ) { return tx_buffer.head == tx_buffer.tail; }
-static _Bool txbuf_is_full( void )  { return txhead_next() == tx_buffer.tail; }
+static bool txbuf_is_empty( void ) { return tx_buffer.head == tx_buffer.tail; }
+static bool txbuf_is_full( void )  { return txhead_next() == tx_buffer.tail; }
 
 static uint32_t txbuf_len( void )
 {
-    uint32_t h = tx_buffer.head;
-    uint32_t t = tx_buffer.tail;
+    const uint32_t h = tx_buffer.head;
+    const uint32_t t = tx_buffer.tail;
     return (h - t) + (USB_TXBUF_SIZE & -(uint32_t)(h < t));
 }
 
 static uint32_t rxhead_next( void ) { return ring_next(rx_buffer.head, USB_RXBUF_SIZE); }
 static uint32_t rxtail_next( void ) { return ring_next(rx_buffer.tail, USB_RXBUF_SIZE); }
-static _Bool rxbuf_is_empty( void ) { return rx_buffer.head == rx_buffer.tail; }
-static _Bool rxbuf_is_full( void )  { return rxhead_next() == rx_buffer.tail; }
+static bool rxbuf_is_empty( void ) { return rx_buffer.head == rx_buffer.tail; }
+static bool rxbuf_is_full( void )  { return rxhead_next() == rx_buffer.tail; }
+static uint32_t rxbuf_space( void )
+{
+    const uint32_t h = rx_buffer.head;
+    const uint32_t t = rx_buffer.tail;
+    return (t - h - 1) + (USB_RXBUF_SIZE & -(uint32_t)(h >= t));
+}
+
 
 /*
  * Prepare a descriptor on EP2 from TX Ring buf iff there is TX data and
@@ -366,12 +378,18 @@ static void clear_ep_state( unsigned ep)
         usbram.ep_state[ep].bytes_remaining=0;
 }
 
-/*USB Device state struct (placed in EP0 optional buffer up to 64B)
+/*USB Device state struct (placed in EP0 optional buffer- up to 64B)
  */
-typedef struct{
+typedef union{ 
+    struct{
         uint8_t addr;
+        bool dtr; 
+        bool rts; 
+        bool ep3_out_is_paused;
+    };
+    uint32_t state; //must be changed if struct above changes
 } usb_device_t;
-#define usb_device (*(usb_device_t *)(usbram.ep0_buffer_opt))
+#define usb_device (*(volatile usb_device_t *)(usbram.ep0_buffer_opt))
 
 
 /*Helper function to perform the frequent step of making out buffer avail and
@@ -447,18 +465,26 @@ void USBCTRL_IRQ_Handler( void )
         
         //EP3 OUT is main data source from host
         if (ep_status & USBCTRL_BUFF_STATUS_EP3_OUT_MASK)
-        //if( !(usbram.ep_buffer_ctrl[3].out[0] & 0x0400 ))
         {
-            //expected to be less than 64
-            uint8_t byte_cnt = usbram.ep_buffer_ctrl[3].out[0] & 0x3ff;
-            uint8_t i = 0;
-            while( i < byte_cnt && !rxbuf_is_full())
+            uint8_t * const pchar_cnt = (uint8_t *) &(usbram.ep_buffer_ctrl[3].out[0]); 
+            uint8_t const * sdata = usbram.ep_state[3].buffer;
+            uint8_t const * edata = usbram.ep_state[3].buffer + *pchar_cnt;
+            while( sdata < edata )
             {
-                rx_buffer.buf[rx_buffer.head] = usbram.ep_state[3].buffer[i];
+                rx_buffer.buf[rx_buffer.head] = *sdata++;
                 rx_buffer.head = rxhead_next();
-                i++;
             }
-            free_ep_output_buf_and_toggle_data_sync(3);
+	    if( rxbuf_space() >= USB_MAX_PACKET_SIZE )
+	    {
+		    free_ep_output_buf_and_toggle_data_sync(3);
+	    }
+	    else
+	    {
+	    /*Control flow.  EP3 stalls if output buffer not freed.
+	     * Unstalled in getchar()
+	     */
+		    usb_device.ep3_out_is_paused=true;
+	    }
         }
     }
 
@@ -508,9 +534,14 @@ void USBCTRL_IRQ_Handler( void )
             usb_device.addr = setup_packet.wValue&0xff;
             //zero len status will be sent
             break;
-        case 0x0102: //CDC Set Communications Feature
+        case 0x0102: //Clear set feature endpoint
+            break;
         case 0x2021: //Class Interface Set line coding
+            break;
         case 0x2221: //Class Interface Set line state
+            usb_device.dtr = (setup_packet.wValue & 0x01);
+            usb_device.rts = (setup_packet.wValue & 0x02);
+            break;
         case 0x0900: //Std Dev- Set Config
             //zero len status will be sent
             break;
@@ -534,8 +565,8 @@ void configure_usbcdc( void )
     /*
      * USB PLL is configured to 144 MHz in _crt0
      */
-    //un-reset USB PLL and poll until reset is deasserted
 
+    usb_device.state=0;
     /*
      * Configure USB Clock
      */
@@ -639,13 +670,20 @@ void configure_usbcdc( void )
 
 int usbcdc_getchar(char *c)
 {
-    _Bool retval=1;
-    if( rxbuf_is_empty() )
-        retval=0;
-    else
+    bool retval=0;
+    if( !rxbuf_is_empty() )
     {
+	retval=1;
         *c = rx_buffer.buf[rx_buffer.tail];
         rx_buffer.tail = rxtail_next();
+        if (usb_device.ep3_out_is_paused && rxbuf_space() >= USB_MAX_PACKET_SIZE)
+        {
+	    const uint32_t primask=__get_primask();
+            usb_device.ep3_out_is_paused = false;
+	    __disable_irq();
+            free_ep_output_buf_and_toggle_data_sync(3);
+	    __set_primask(primask);
+        }
     }
     return retval;
 }
@@ -653,16 +691,23 @@ int usbcdc_putchar( char c)
 {
     if( txbuf_is_full() )
         return 0;
-    uint32_t primask;
-    __asm__ volatile ("MRS %0, primask" : "=r" (primask) );
-    __asm__ volatile ("CPSID I");
+
+    const uint32_t primask=__get_primask();;
     tx_buffer.buf[tx_buffer.head] = c;
     tx_buffer.head = txhead_next();
     prepare_out_to_host();
-    __asm__ volatile ("MSR primask, %0" : : "r" (primask) );
+    __set_primask(primask);
     return 1;
 }
-_Bool usbcdc_is_enumerated( void )
+bool usbcdc_is_enumerated( void )
 {
     return usbctrl.addr_endp != 0 ;
+}
+bool usbcdc_is_dtr_active( void )
+{
+    return usb_device.dtr;
+}
+bool usbcdc_is_rts_active( void )
+{
+    return usb_device.rts;
 }
