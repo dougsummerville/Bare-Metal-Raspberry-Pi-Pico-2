@@ -44,7 +44,6 @@ static void _config_ref_clock();
 
 void crt0()
 {
-#ifndef CRT0_SKIP_MEM_INIT
 	uint32_t *src = &_sidata;
 	uint32_t *dst = &_sdata;
 	while (dst < &_edata) {
@@ -55,7 +54,6 @@ void crt0()
 	while (dst < &__bss_end__) {
 		*dst++ = 0;
 	}
-#endif
 
 	_config_sys_clock();
 	_config_ref_clock();

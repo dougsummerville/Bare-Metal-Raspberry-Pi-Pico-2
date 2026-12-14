@@ -61,6 +61,7 @@ SECTIONS
     /* 3. Initialized Data (Stored in Flash, runs in RAM) */
     .data : {
         . = ALIGN(4);
+	_sidata = .;
         _sdata = .;
         *(.data*)
         . = ALIGN(4);

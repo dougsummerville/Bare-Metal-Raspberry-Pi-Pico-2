@@ -57,6 +57,7 @@ SECTIONS
 
     .data : {
         . = ALIGN(4);
+	_sidata = .;
         _sdata = .;
         __data_start__ = .;
         *(.data*)

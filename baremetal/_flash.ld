@@ -60,7 +60,7 @@ SECTIONS
     } > RAM AT > FLASH
     _sidata = LOADADDR(.data);
 
-    .bss  : {
+    .bss (NOLOAD) : {
         __bss_start__ = .;
         __bss = .;
         *(.bss*)
