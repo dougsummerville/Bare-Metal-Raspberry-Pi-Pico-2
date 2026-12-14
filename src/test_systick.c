@@ -22,7 +22,7 @@
 
 /* Simple test program for systick driver.
  *
- * Build Command: LIBS="systick.o pico2led.o" make test_systick.uf2
+ * Build Command: LIBS="systick.o pico2_led.o" make test_systick.uf2
  *
  * Counter based FSM turns on LED every 1000 ms
  * System time is use to turn it off every 1000 ms starting at 500 ms
@@ -32,21 +32,27 @@
 #include "systick.h"
 #include "pico2_led.h"
 #include <stdint.h>
+#include "interrupt.h"
+#include <stdbool.h>
 
 void main ( void )
 {
+	__disable_irq();
 	configure_systick(1000);
 	configure_pico2_led();
+	__enable_irq();
 
-	uint16_t cntr;
-	uint64_t next_turn_off_time=500;
+	uint16_t cntr=0;
+	uint64_t next_turn_off_time=499;
 
-	while(1)
+	while(true)
 	{
-		if( !system_tick() )
-			continue;
+		while( !system_tick() ) {
+			/* empty polling loop */
+		}
+		
 		//counter-based FSM
-		if( cntr==1000 )
+		if( cntr==999 )
 		{
 			turn_on_pico2_led();
 			cntr=0;
