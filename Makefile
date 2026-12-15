@@ -52,7 +52,7 @@ CXXFLAGS = -ffreestanding -mcpu=cortex-m33 \
 	 -std=c++11 -pedantic -Wall -nostartfiles\
 	 $(INCLUDES) $(OPT_FLAGS)
 
-ifeq ($(USE_NEWLIB),1)
+ifeq ($(USE_LTO),1)
     CFLAGS += -flto -fdata-sections -ffunction-sections 
     CXXFLAGS += -flto -fdata-sections -ffunction-sections 
     LDFLAGS += -Xlinker -gc-sections
