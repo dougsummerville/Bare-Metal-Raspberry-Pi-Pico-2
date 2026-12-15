@@ -26,9 +26,9 @@
 #Configurable Options
 ######################
 # Optimization Level
-OPT_FLAGS = -Os 
+OPT_FLAGS ?= -Os 
 # EXECUTE_FROM can be flash, ram, or ram_only
-EXECUTE_FROM ?= flash
+EXECUTE_FROM ?= ram_only
 # USE_LTO enables Link Time Optimization
 USE_LTO ?= 1
 # USE_FPU enables the floating point coprocessor
