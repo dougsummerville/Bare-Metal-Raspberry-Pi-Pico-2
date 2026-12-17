@@ -693,6 +693,7 @@ int usbcdc_putchar( char c)
         return 0;
 
     const uint32_t primask=__get_primask();;
+    __disable_irq();
     tx_buffer.buf[tx_buffer.head] = c;
     tx_buffer.head = txhead_next();
     prepare_out_to_host();
