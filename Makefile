@@ -44,11 +44,11 @@ ELF2UF2 = tools/elf2uf2.py
 INCLUDES = -Idrivers -Ibaremetal/include -Ilib -Iinclude
 VPATH = src:drivers:baremetal:lib
 LDFLAGS = 
-CFLAGS = -ffreestanding -mcpu=cortex-m33 \
+CFLAGS += -ffreestanding -mcpu=cortex-m33 \
 	 -std=c11 -pedantic -Wall -nostartfiles\
 	 $(INCLUDES) $(OPT_FLAGS)
 
-CXXFLAGS = -ffreestanding -mcpu=cortex-m33 \
+CXXFLAGS += -ffreestanding -mcpu=cortex-m33 \
 	 -std=c++11 -pedantic -Wall -nostartfiles\
 	 $(INCLUDES) $(OPT_FLAGS)
 
