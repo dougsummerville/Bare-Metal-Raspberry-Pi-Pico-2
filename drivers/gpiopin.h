@@ -19,6 +19,10 @@
  * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
  * IN THE SOFTWARE.
  */
+
+/* Interface for the C gpio pin driver
+ */
+
 #ifndef GPIO_PIN_H
 #define GPIO_PIN_H
 
@@ -34,24 +38,29 @@ typedef enum {
 } gpio_mode_t;
 
 typedef enum {
-	GPIO_PIN_DRIVE_STRENGTH_2MA, 
+	GPIO_PIN_DRIVE_STRENGTH_NONE=0,
+	GPIO_PIN_DRIVE_STRENGTH_2MA=0, 
 	GPIO_PIN_DRIVE_STRENGTH_4MA, 
 	GPIO_PIN_DRIVE_STRENGTH_8MA, 
 	GPIO_PIN_DRIVE_STRENGTH_12MA
 }gpio_pin_drive_strength_t ;
 
 typedef enum {
-	GPIO_PIN_PULL_NONE,
-	GPIO_PIN_PULL_UP,
-	GPIO_PIN_PULL_DOWN
+	GPIO_PIN_PULL_NONE=0,
+	GPIO_PIN_PULL_DOWN=1,
+	GPIO_PIN_PULL_LOW=1,
+	GPIO_PIN_PULL_UP=2,
+	GPIO_PIN_PULL_HIGH=2
 }gpio_pin_pull_direction_t;
 
 typedef enum {
-	GPIO_PIN_SCHMITT_DISABLE,
+	GPIO_PIN_SCHMITT_NONE=0,
+	GPIO_PIN_SCHMITT_DISABLE=0,
 	GPIO_PIN_SCHMITT_ENABLE
 }gpio_pin_schmitt_t;
 
 typedef enum {
+	GPIO_PIN_SLEW_NONE=0,
 	GPIO_PIN_SLEW_LOW=0,
 	GPIO_PIN_SLEW_HIGH=1
 }gpio_pin_slew_t;
@@ -70,34 +79,43 @@ struct gpio_pin{
 };
 
 #define GPIO_OUTPUT_PIN(pin_, init_, drive_, slew_) { \
-	.pin=pin_, \
-	.mode=GPIO_PIN_MODE_OUT, \
-	.init=init_, \
-	.drive=drive_, \
-	.slew=slew_ \
+	pin_, \
+	GPIO_PIN_MODE_OUT, \
+	drive_, \
+	slew_, \
+	init_, \
+	GPIO_PIN_PULL_NONE, \
+	GPIO_PIN_SCHMITT_NONE \
 }
 
 #define GPIO_OPENDRAIN_PIN(pin_, drive_, slew_) { \
-	.pin=pin_, \
-	.mode=GPIO_PIN_MODE_OPEN_DRAIN, \
-	.drive=drive_, \
-	.slew=slew_ \
+	pin_, \
+	GPIO_PIN_MODE_OPEN_DRAIN, \
+	drive_, \
+	slew_, \
+	0, \
+	GPIO_PIN_PULL_NONE, \
+	GPIO_PIN_SCHMITT_NONE \
 }
 
 #define GPIO_INPUT_PIN(pin_, pull_, schmitt_) { \
-	.pin=pin_, \
-	.mode=GPIO_PIN_MODE_IN, \
-	.pull=pull_, \
-	.schmitt=schmitt_ \
+	pin_, \
+	GPIO_PIN_MODE_IN, \
+	GPIO_PIN_DRIVE_STRENGTH_NONE, \
+	GPIO_PIN_SLEW_NONE, \
+	0, \
+	pull_, \
+	schmitt_ \
 }
 
-#define GPIO_INOUT_PIN(pin_, pull_, schmitt_, drive_, slew_) { \
-	.pin=pin_, \
-	.mode=GPIO_PIN_MODE_INOUT, \
-	.pull=pull_, \
-	.schmitt=schmitt_, \
-	.drive=drive_, \
-	.slew=slew_ \
+#define GPIO_INOUT_PIN(pin_, pull_, schmitt_, init_, drive_, slew_) { \
+	pin_, \
+	GPIO_PIN_MODE_INOUT, \
+	drive_, \
+	slew_, \
+	init_, \
+	pull_, \
+	schmitt_ \
 }
 
 void gpio_subsystem_init( void );
