@@ -29,8 +29,6 @@
  * USE_FPU=0 USE_NEWLIB=1 LIBS="usbcdc.o systick.o" make test_float.uf2
  */
 
-
-
 #include <stdio.h>
 #include <stdlib.h>
 #include "usbcdc.h"
@@ -40,7 +38,7 @@
 int (* _stdin_getchar)( char *c) = usbcdc_getchar;
 int (* _stdout_putchar)( char c) = usbcdc_putchar;
 
-#define NUM_ITERATIONS_PER_ESTIMATE 1000000
+#define NUM_ITERATIONS_PER_ESTIMATE 1000000ul
 
 void main()
 {
@@ -66,10 +64,18 @@ void main()
             }
         }
         pi_estimate = 4.0f * (darts_in_circle / NUM_ITERATIONS_PER_ESTIMATE);
-        printf( "It took %u us to estimate pi as %f in %u iterations\n\r",
-	    (unsigned)(get_system_time_us()-start_time),
+#if USE_FPU == 1
+        printf( "It took %lu us using FPU floats to estimate pi as %f in %lu iterations\n\r",
+        (long unsigned)(get_system_time_us()-start_time),
             pi_estimate,
             NUM_ITERATIONS_PER_ESTIMATE
-	);
+        );
+#else
+        printf( "It took %lu us using soft floats to estimate pi as %lu.%lu in %lu iterations\n\r",
+        (long unsigned)(get_system_time_us()-start_time),
+            (uint32_t)pi_estimate,(uint32_t)((pi_estimate-3.0)*1000000),
+            NUM_ITERATIONS_PER_ESTIMATE
+        );
+#endif
     }
 }
