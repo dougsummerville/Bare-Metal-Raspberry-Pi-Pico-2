@@ -20,8 +20,8 @@
  * IN THE SOFTWARE.
  */
 
-/* Simple test program for Pico2 GPIO pin driver. Outputs value of swithch
- * on GPIO 1 to Pico2 on-board LED.
+/* Simple test program for Pico2 GPIO pin driver. Outputs value of active-low 
+ * switch on GPIO 1 to Pico2 on-board LED.
  *
  * Build Command: LIBS="gpiopin.o" make test_gpio.uf2
  */
@@ -35,7 +35,7 @@ void main()
 	gpio_subsystem_init();
 
 	const gpio_pin_t ledpin = GPIO_OUTPUT_PIN( 25, 1, GPIO_PIN_DRIVE_STRENGTH_2MA, GPIO_PIN_SLEW_LOW );
-	const gpio_pin_t swpin = GPIO_INPUT_PIN( 1, GPIO_PIN_PULL_NONE, GPIO_PIN_SCHMITT_DISABLE );
+	const gpio_pin_t swpin = GPIO_INPUT_PIN( 1, GPIO_PIN_PULL_HIGH, GPIO_PIN_SCHMITT_DISABLE );
 
 	gpio_pin_start( &ledpin );
 	gpio_pin_start( &swpin );
