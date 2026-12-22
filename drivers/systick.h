@@ -25,8 +25,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define system_tick systick_has_fired
 void systick_init(uint32_t systick_period_us);
-bool systick_has_fired( void );
+bool systick_take_tick( void );
 uint64_t systick_get_time_us( void );
 #endif

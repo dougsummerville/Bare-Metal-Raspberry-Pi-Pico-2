@@ -43,7 +43,7 @@
 #endif
 
 static_assert(SYSTICK_IRQ_PRIORITY >= 0 && SYSTICK_IRQ_PRIORITY <= 15, 
-		"SYSTICK_IRQ_PRIORITY must be between 0 and 15");
+        "SYSTICK_IRQ_PRIORITY must be between 0 and 15");
 
 /******* End of Configurable Stuff***********/
 
@@ -52,34 +52,34 @@ static uint64_t time_us;
 
 void systick_init(const uint32_t systick_period_us)
 {
-	TICKS_PROC0_CTRL_SET = TICKS_PROC0_CTRL_ENABLE_MASK;
-	TICKS_PROC0_CYCLES = 12;
+    TICKS_PROC0_CTRL_SET = TICKS_PROC0_CTRL_ENABLE_MASK;
+    TICKS_PROC0_CYCLES = 12;
     us_per_tick= systick_period_us;
-	M33_SYST_RVR= systick_period_us;
-	M33_SYST_CVR=0;
-	M33_SHPR3 = (M33_SHPR3 & ~M33_SHPR3_PRI_15_3_MASK ) 
-		    |M33_SHPR3_PRI_15_3(SYSTICK_IRQ_PRIORITY);
-	M33_SYST_CSR =    M33_SYST_CSR_CLKSOURCE(0) 
-			| M33_SYST_CSR_ENABLE_MASK 
-			| M33_SYST_CSR_TICKINT(1);
+    M33_SYST_RVR= systick_period_us;
+    M33_SYST_CVR=0;
+    M33_SHPR3 = (M33_SHPR3 & ~M33_SHPR3_PRI_15_3_MASK ) 
+            |M33_SHPR3_PRI_15_3(SYSTICK_IRQ_PRIORITY);
+    M33_SYST_CSR =    M33_SYST_CSR_CLKSOURCE(0) 
+            | M33_SYST_CSR_ENABLE_MASK 
+            | M33_SYST_CSR_TICKINT(1);
 }
 
 uint64_t systick_get_time_us( void ){
-	uint32_t last_primask;
-	uint64_t retval;
-	last_primask=__get_primask();
-	__disable_irq( );
-	retval=time_us;
-	__set_primask(last_primask);
-	return retval;
+    uint32_t last_primask;
+    uint64_t retval;
+    last_primask=__get_primask();
+    __disable_irq( );
+    retval=time_us;
+    __set_primask(last_primask);
+    return retval;
 }
 
-bool systick_has_fired( void )
+bool systick_take_tick( void )
 {
-	return M33_SYST_CSR & M33_SYST_CSR_COUNTFLAG_MASK;
+    return M33_SYST_CSR & M33_SYST_CSR_COUNTFLAG_MASK;
 }
 
 void SYSTICK_Handler( void )
 {
-	time_us += us_per_tick;
+    time_us += us_per_tick;
 }

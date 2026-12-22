@@ -37,36 +37,36 @@
 
 void main ( void )
 {
-	__disable_irq();
-	systick_init(1000);
-	pico2_led_init();
-	__enable_irq();
+    __disable_irq();
+    systick_init(1000);
+    pico2_led_init();
+    __enable_irq();
 
-	uint16_t cntr=0;
-	uint64_t next_turn_off_time=499;
+    uint16_t cntr=0;
+    uint64_t next_turn_off_time=499999;
 
-	while(true)
-	{
-		while( !system_tick() ) {
-			/* empty polling loop */
-		}
-		
-		//counter-based FSM
-		if( cntr==999 )
-		{
-			pico2_led_off();
-			cntr=0;
-		}
-		else
-		{
-			cntr++;
-		}
-		//time difference
-		if( systick_get_time_us() >= next_turn_off_time )
-		{
-			next_turn_off_time += 1000;
-			pico2_led_on();
-		}
-	}
+    while(true)
+    {
+        while( !systick_take_tick() ) {
+            __wait_for_interrupt();
+        }
+        
+        //counter-based FSM (ms)
+        if( cntr==999 )
+        {
+            pico2_led_off();
+            cntr=0;
+        }
+        else
+        {
+            cntr++;
+        }
+        //time difference
+        if( systick_get_time_us() >= next_turn_off_time )
+        {
+            next_turn_off_time += 1000000;
+            pico2_led_on();
+        }
+    }
 
 }
