@@ -44,16 +44,16 @@ void main()
 {
 
     __asm__ volatile ("cpsid i");
-    configure_systick( 1);
-    configure_usbcdc();
+    systick_init( 1);
+    usbcdc_init();
     __asm__ volatile ("cpsie i");
 
     while(1)
     {
-        uint64_t start_time=get_system_time_us();
+        uint64_t start_time=systick_get_time_us();
         float darts_in_circle = 0.0f;
         float x, y, distance_squared, pi_estimate;
-        srand(get_system_time_us());
+        srand(systick_get_time_us());
         for( unsigned i=0; i<NUM_ITERATIONS_PER_ESTIMATE; i++ )
         {
             x = (float)rand() / (float)RAND_MAX;
@@ -66,13 +66,13 @@ void main()
         pi_estimate = 4.0f * (darts_in_circle / NUM_ITERATIONS_PER_ESTIMATE);
 #if USE_FPU == 1
         printf( "It took %lu us using FPU floats to estimate pi as %f in %lu iterations\n\r",
-        (long unsigned)(get_system_time_us()-start_time),
+        (long unsigned)(systick_get_time_us()-start_time),
             pi_estimate,
             NUM_ITERATIONS_PER_ESTIMATE
         );
 #else
         printf( "It took %lu us using soft floats to estimate pi as %lu.%lu in %lu iterations\n\r",
-        (long unsigned)(get_system_time_us()-start_time),
+        (long unsigned)(systick_get_time_us()-start_time),
             (uint32_t)pi_estimate,(uint32_t)((pi_estimate-3.0)*1000000),
             NUM_ITERATIONS_PER_ESTIMATE
         );
