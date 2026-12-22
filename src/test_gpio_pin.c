@@ -28,7 +28,6 @@
 
 #include "gpio_pin.h"
 #include <stdbool.h>
-#include "systick.h"
 
 void main()
 {
