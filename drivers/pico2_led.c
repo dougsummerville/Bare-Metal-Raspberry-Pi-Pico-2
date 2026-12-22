@@ -37,7 +37,7 @@
 
 #define LED_RESETS (RESETS_RESET_IO_BANK0_MASK | RESETS_RESET_PADS_BANK0_MASK)
 
-void configure_pico2_led( void )
+void pico2_led_init( void )
 {
     RESETS_RESET_CLR = LED_RESETS;
 
@@ -63,17 +63,29 @@ void configure_pico2_led( void )
     SIO_GPIO_OE_SET = (1<<PICO2_LED_POS);
 }
 
-void turn_on_pico2_led( void )
+void pico2_led_on( void )
 {
     SIO_GPIO_OUT_SET = (1<<PICO2_LED_POS);
 }
 
-void turn_off_pico2_led( void )
+void pico2_led_off( void )
 {
     SIO_GPIO_OUT_CLR = (1<<PICO2_LED_POS);
 }
 
-void toggle_pico2_led( void )
+void pico2_led_toggle( void )
 {
     SIO_GPIO_OUT_XOR = (1<<PICO2_LED_POS);
+}
+
+void pico2_led_write( const bool val )
+{
+    if( val )
+    {
+        pico2_led_on();
+    }
+    else
+    {
+        pico2_led_off();
+    }
 }

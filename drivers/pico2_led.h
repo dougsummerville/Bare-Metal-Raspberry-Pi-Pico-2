@@ -26,9 +26,12 @@
 #ifndef LED_H
 #define LED_H
 
-void configure_pico2_led( void );
-void turn_on_pico2_led( void );
-void turn_off_pico2_led( void );
-void toggle_pico2_led( void );
+#include <stdbool.h>
+
+void pico2_led_init( void );
+void pico2_led_on( void );
+void pico2_led_off( void );
+void pico2_led_toggle( void );
+void pico2_led_write( bool val );
 
 #endif

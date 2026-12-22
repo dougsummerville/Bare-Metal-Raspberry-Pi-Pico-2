@@ -33,12 +33,12 @@
 
 int main ( void )
 {
-	configure_pico2_led();
+	pico2_led_init();
 	volatile unsigned i;
 
 	while(1){
 		for( i=0; i<DELAY; i++);
-		toggle_pico2_led();
+		pico2_led_toggle();
 	}
 	return(0);
 }
