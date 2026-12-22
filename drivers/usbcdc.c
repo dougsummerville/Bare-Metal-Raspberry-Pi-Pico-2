@@ -560,7 +560,7 @@ void USBCTRL_IRQ_Handler( void )
     prepare_out_to_host();
 }
 
-void configure_usbcdc( void )
+void usbcdc_init( void )
 {
     /*
      * USB PLL is configured to 144 MHz in _crt0

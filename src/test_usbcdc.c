@@ -37,8 +37,8 @@ int main()
 
     __disable_irq();
 
-    configure_usbcdc();
-    configure_pico2_led();
+    usbcdc_init();
+    pico2_led_init();
 
     __enable_irq();
 
@@ -63,7 +63,7 @@ int main()
 
     //LED should turn on only when terminal program is open
     //assuming OS does not set DTR
-    turn_on_pico2_led();
+    pico2_led_on();
 
     for( const char *p=prompt; *p != 0; p++ )
         usbcdc_putchar(*p);
