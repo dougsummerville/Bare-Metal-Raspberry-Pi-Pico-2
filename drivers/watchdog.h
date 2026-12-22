@@ -2,7 +2,8 @@
 #define WATCHDOG_H
 #include "stdint.h"
 
-void configure_watchdog( uint32_t reload_us);
-void feed_the_watchdog();
+void watchdog_init( uint32_t reload_us);
+void watchdog_feed( void );
+void watchdog_enable( void );
 
 #endif
