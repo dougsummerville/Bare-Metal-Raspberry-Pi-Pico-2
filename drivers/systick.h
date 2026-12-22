@@ -26,7 +26,7 @@
 #include <stdint.h>
 
 #define system_tick systick_has_fired
-void configure_systick(uint32_t systick_period_us);
+void systick_init(uint32_t systick_period_us);
 bool systick_has_fired( void );
-uint64_t get_system_time_us( void );
+uint64_t systick_get_time_us( void );
 #endif

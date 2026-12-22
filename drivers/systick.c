@@ -47,12 +47,14 @@ static_assert(SYSTICK_IRQ_PRIORITY >= 0 && SYSTICK_IRQ_PRIORITY <= 15,
 
 /******* End of Configurable Stuff***********/
 
-static uint64_t system_ticks;
+static uint32_t us_per_tick;
+static uint64_t time_us;
 
-void configure_systick(uint32_t systick_period_us)
+void systick_init(const uint32_t systick_period_us)
 {
 	TICKS_PROC0_CTRL_SET = TICKS_PROC0_CTRL_ENABLE_MASK;
 	TICKS_PROC0_CYCLES = 12;
+    us_per_tick= systick_period_us;
 	M33_SYST_RVR= systick_period_us;
 	M33_SYST_CVR=0;
 	M33_SHPR3 = (M33_SHPR3 & ~M33_SHPR3_PRI_15_3_MASK ) 
@@ -62,13 +64,12 @@ void configure_systick(uint32_t systick_period_us)
 			| M33_SYST_CSR_TICKINT(1);
 }
 
-uint64_t get_system_time_us( void ){
+uint64_t systick_get_time_us( void ){
 	uint32_t last_primask;
 	uint64_t retval;
-	//Sequence needs to be atomic since 64-bit load on 32b CPU
 	last_primask=__get_primask();
 	__disable_irq( );
-	retval=system_ticks;
+	retval=time_us;
 	__set_primask(last_primask);
 	return retval;
 }
@@ -80,5 +81,5 @@ bool systick_has_fired( void )
 
 void SYSTICK_Handler( void )
 {
-	system_ticks++;
+	time_us += us_per_tick;
 }

@@ -38,8 +38,8 @@
 void main ( void )
 {
 	__disable_irq();
-	configure_systick(1000);
-	configure_pico2_led();
+	systick_init(1000);
+	pico2_led_init();
 	__enable_irq();
 
 	uint16_t cntr=0;
@@ -54,7 +54,7 @@ void main ( void )
 		//counter-based FSM
 		if( cntr==999 )
 		{
-			turn_on_pico2_led();
+			pico2_led_off();
 			cntr=0;
 		}
 		else
@@ -62,10 +62,10 @@ void main ( void )
 			cntr++;
 		}
 		//time difference
-		if( get_system_time_us() >= next_turn_off_time )
+		if( systick_get_time_us() >= next_turn_off_time )
 		{
 			next_turn_off_time += 1000;
-			turn_off_pico2_led();
+			pico2_led_on();
 		}
 	}
 
