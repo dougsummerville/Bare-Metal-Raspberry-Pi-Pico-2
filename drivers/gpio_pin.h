@@ -118,7 +118,7 @@ struct gpio_pin{
 	schmitt_ \
 }
 
-void gpio_subsystem_init( void );
+void gpio_pin_init( void );
 void gpio_pin_start( const gpio_pin_t * self );
 void gpio_pin_set( const gpio_pin_t * self );
 void gpio_pin_clear( const gpio_pin_t * self);

@@ -24,7 +24,7 @@
  * Generic GPIO Pin Class written in C to demonstrate basic OOP in C
  */
 
-#include "gpiopin.h"
+#include "gpio_pin.h"
 #include <stdbool.h>
 #include <rp2350/resets.h>
 #include <rp2350/sio.h>
@@ -65,7 +65,7 @@ static uint32_t volatile * const pad_config_regs = &PADS_BANK0_GPIO0;
 static bool gpio_irq_handler_is_used;
 static void io_irq_bank0_handler( void );
 
-void gpio_subsystem_init( void )
+void gpio_pin_init( void )
 {
         RESETS_RESET_CLR = GPIO_IRQ_RESETS;
         while((RESETS_RESET_DONE & GPIO_IRQ_RESETS ) != GPIO_IRQ_RESETS )

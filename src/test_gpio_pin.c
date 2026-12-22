@@ -26,13 +26,13 @@
  * Build Command: LIBS="gpiopin.o" make test_gpio.uf2
  */
 
-#include "gpiopin.h"
+#include "gpio_pin.h"
 #include <stdbool.h>
 #include "systick.h"
 
 void main()
 {
-	gpio_subsystem_init();
+	gpio_pin_init();
 
 	const gpio_pin_t ledpin = GPIO_OUTPUT_PIN( 25, 1, GPIO_PIN_DRIVE_STRENGTH_2MA, GPIO_PIN_SLEW_LOW );
 	const gpio_pin_t swpin = GPIO_INPUT_PIN( 1, GPIO_PIN_PULL_UP, GPIO_PIN_SCHMITT_DISABLE );
