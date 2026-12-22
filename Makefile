@@ -43,7 +43,7 @@ OBJSIZE = arm-none-eabi-size
 ELF2UF2 = tools/elf2uf2.py
 INCLUDES = -Idrivers -Ibaremetal/include -Ilib -Iinclude
 VPATH = src:drivers:baremetal:lib
-LDFLAGS += 
+LDFLAGS += -Wl,--no-warn-rwx-segments
 CFLAGS += -ffreestanding -mcpu=cortex-m33 \
 	 -std=c11 -pedantic -Wall -nostartfiles\
 	 $(INCLUDES) $(OPT_FLAGS)
