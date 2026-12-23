@@ -23,12 +23,11 @@
 /* Simple test program for Pico2 GPIO pin driver interrupts. Outputs value of
  * GPIO 1 to Pico2 on-board LED.
  *
- * Build Command: LIBS="gpiopin.o" make test_gpio_irq.uf2
+ * Build Command: LIBS="gpio_pin.o" make test_gpio_pin_irq.uf2
  */
 
-#include "gpiopin.h"
+#include "gpio_pin.h"
 #include <stdbool.h>
-#include "systick.h"
 #include "interrupt.h"
 
 static volatile bool sw1_flag=false;
@@ -42,11 +41,16 @@ void main()
 	const gpio_pin_t ledpin = GPIO_OUTPUT_PIN( 25, 1, GPIO_PIN_DRIVE_STRENGTH_2MA, GPIO_PIN_SLEW_LOW );
 
 	__disable_irq();
-	gpio_subsystem_init();
+
+	gpio_pin_init();
+
 	gpio_pin_start( &ledpin );
 	gpio_pin_start( &swpin );
+
 	gpio_pin_register_irq_callback( &swpin, GPIO_PIN_IRQ_EDGE_HIGH | GPIO_PIN_IRQ_EDGE_LOW, sw1_callback);
+
 	__enable_irq();
+
 
 	while(1)
 	{
