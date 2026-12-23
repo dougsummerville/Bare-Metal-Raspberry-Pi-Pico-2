@@ -32,12 +32,16 @@
 #include <stdint.h>
 
 
-#define __disable_irq( void )  __asm__("CPSID I")
-#define __enable_irq( void )  __asm__("CPSIE I")
-#define __set_primask(p) __asm__("MSR PRIMASK, %0" : : "r"(p) )
-#define __wait_for_interrupt( void ) __asm__("wfi")
-#define __set_psp(p) __asm__("MSR PSP, %0" : : "r"(p) )
-#define __set_control(p) __asm__("MSR CONTROL, %0" : : "r"(p) )
+#define __disable_irq( void )  __asm__ volatile ("CPSID I")
+#define __enable_irq( void )  __asm__ volatile ("CPSIE I")
+#define __set_primask(p) __asm__ volatile ("MSR PRIMASK, %0" : : "r"(p) : "memory")
+#define __wait_for_interrupt( void ) __asm__ volatile ("wfi")
+#define __set_psp(p) __asm__ volatile ("MSR PSP, %0" : : "r"(p) )
+#define __set_control(p) __asm__ volatile ("MSR CONTROL, %0" : : "r"(p) )
+#define __dsb() __asm__ volatile ("DSB")
+#define __dmb() __asm__ volatile ("DMB")
+#define __isb() __asm__ volatile ("ISB")
+
 static uint32_t __get_control( void );
 static uint32_t __get_psp( void );
 static uint32_t __get_primask( void );
@@ -47,21 +51,21 @@ static void __set_irq_priority( uint8_t irq_num, uint8_t priority_4b);
 __attribute__((unused)) static uint32_t __get_control( void )
 {
     uint32_t retval;
-    __asm__("MRS %0, CONTROL" : "=r"(retval) );
+    __asm__ volatile ("MRS %0, CONTROL" : "=r"(retval) );
     return retval;
 }
 
 __attribute__((unused)) static uint32_t __get_psp( void )
 {
     uint32_t retval;
-    __asm__("MRS %0, PSP" : "=r"(retval) );
+    __asm__ volatile ("MRS %0, PSP" : "=r"(retval) );
     return retval;
 }
 
 __attribute__((unused)) static uint32_t __get_primask( void )
 {
     uint32_t retval;
-    __asm__("MRS %0, PRIMASK" : "=r"(retval) );
+    __asm__ volatile ("MRS %0, PRIMASK" : "=r"(retval) : : "memory");
     return retval;
 }
 
