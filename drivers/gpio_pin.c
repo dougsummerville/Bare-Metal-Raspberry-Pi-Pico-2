@@ -215,7 +215,9 @@ bool gpio_pin_register_irq_callback( const gpio_pin_t * pin, gpio_pin_irq_flags_
     bool retval=false;
     if( num_registered_callbacks < GPIO_IRQ_NUM_CALLBACKS )
     {
-        callback[num_registered_callbacks++] = pcallback;
+        callback[num_registered_callbacks] = pcallback;
+	num_registered_callbacks++;
+	__dsb();
         gpio_pin_enable_irq( pin, flags);
         retval=true;
     }
