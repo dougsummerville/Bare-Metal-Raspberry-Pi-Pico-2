@@ -20,50 +20,28 @@
  * IN THE SOFTWARE.
  */
 
-/* Simple test program for Pico2 GPIO pin driver interrupts. Outputs value of
- * GPIO 1 to Pico2 on-board LED.
+/* Simple test program for Pico2 GPIO pin driver. Outputs value of active-low 
+ * switch on GPIO 1 to Pico2 on-board LED.
  *
- * Build Command: LIBS="gpio_pin.o" make test_gpio_pin_irq.uf2
+ * Build Command: LIBS="gpio.o" make test_gpio.uf2
  */
 
-#include "gpio_pin.h"
+#include "gpio.h"
 #include <stdbool.h>
-#include "interrupt.h"
-
-static volatile bool sw1_flag=false;
-
-void sw1_callback( void );
-
-static const gpio_pin_t swpin = GPIO_INPUT_PIN( 1, GPIO_PIN_PULL_UP, GPIO_PIN_SCHMITT_DISABLE );
 
 void main()
 {
-	const gpio_pin_t ledpin = GPIO_OUTPUT_PIN( 25, 1, GPIO_PIN_DRIVE_STRENGTH_2MA, GPIO_PIN_SLEW_LOW );
+	gpio_init();
 
-	__disable_irq();
+	const gpio_t ledpin = GPIO_OUTPUT_PIN( 25, 1, GPIO_DRIVE_STRENGTH_2MA, GPIO_SLEW_LOW );
+	const gpio_t swpin = GPIO_INPUT_PIN( 1, GPIO_PULL_UP, GPIO_SCHMITT_DISABLE );
 
-	gpio_pin_init();
-
-	gpio_pin_start( &ledpin );
-	gpio_pin_start( &swpin );
-
-	gpio_pin_register_irq_callback( &swpin, GPIO_PIN_IRQ_EDGE_HIGH | GPIO_PIN_IRQ_EDGE_LOW, sw1_callback);
-
-	__enable_irq();
-
+	gpio_start( &ledpin );
+	gpio_start( &swpin );
 
 	while(1)
 	{
-		gpio_pin_write(&ledpin, sw1_flag);
+		gpio_write(&ledpin, gpio_read(&swpin));
 	}
 
-}
-
-void sw1_callback( void )
-{
-	gpio_pin_irq_flags_t flags = gpio_pin_get_irq_status( &swpin );
-	if( flags & GPIO_PIN_IRQ_EDGE_HIGH)
-		sw1_flag=true;
-	else if( flags & GPIO_PIN_IRQ_EDGE_LOW)
-		sw1_flag=false;
 }
