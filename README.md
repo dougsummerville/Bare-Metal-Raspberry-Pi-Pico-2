@@ -13,13 +13,13 @@
 Note that this environment is meant to use GCC's arm cross-compiler (arm-none-eabi-gcc) and GNU Make.  It has bee run successfully in Windows and Mac using the PICO-SDK.  Other environments will likely require some tweaking.
 
 # Motivation
-  This environment was developed for use in an embedded systems course at Binghamton University.  Because of this use case, the number of example programs is purposely limited.  While a software-development kit (SDK) facilitates rapid development and improves portability, it adds a layer of abstraction that hides many of the low-level hardware features, which is undesirable for bare-metal embedded systems education since the skills have limited transferability. SDKs also produce bloated code, generate excessive files on disk, take too long to compile simple programs, and are overly complicated when building small programs. 
-
-# Status
-This environment has been tested and should be relatively bug free.  
+  This environment was developed for use in an embedded systems course at Binghamton University.  Because of this use case, the number and scope of example programs is purposely limited.  While a software-development kit (SDK) facilitates rapid development and improves portability, it adds a layer of abstraction that hides many of the low-level hardware features, which is undesirable for bare-metal embedded systems education since the skills have limited transferability. SDKs also produce bloated code, generate excessive files on disk, take too long to compile simple programs, and are overly complicated when building small programs. Most of the example drivers acheive zero-overhead configuration.
  
 # Included Examples
 There are test programs in the src/ directory.  Each has a comment indicating how to build it and what it does.  Each is a basic demonstration of a driver or capability (not a full test).
+
+# Status
+This environment has been tested and should be relatively bug free.  
 
 # Building Firmware
 Makefile is written to be able to control environment settings from the command line or from file config.make (which does not exist by default) without having to edit the Makefile.  The peripheral drivers and libraries that are needed by a program should be in an environment variable called LIBS (all caps).  For example, LIBS="led.o usbcdc.o" indicates that the build requires driveirs called led.o and usbcdc.o(typically in drivers/).  To build the usbcdc example program, for example, the command would be
