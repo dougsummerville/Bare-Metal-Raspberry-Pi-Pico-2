@@ -87,8 +87,8 @@ inline void __attribute__((always_inline)) gpio_start(const gpio_t *self)
     switch (self->mode)
     {
         case GPIO_MODE_OUT:
-            pad_config_val = 
-        PADS_BANK0_GPIO0_DRIVE(self->drive)
+            pad_config_val =
+                PADS_BANK0_GPIO0_DRIVE(self->drive)
                |PADS_BANK0_GPIO0_SLEWFAST(self->slew);
             if (self->init == 0)
             {
@@ -105,12 +105,26 @@ inline void __attribute__((always_inline)) gpio_start(const gpio_t *self)
                 PADS_BANK0_GPIO0_IE(1)
                |PADS_BANK0_GPIO0_DRIVE(self->drive)
                |PADS_BANK0_GPIO0_SLEWFAST(self->slew);
+            if (self->init == 0)
+            {
+                SIO_GPIO_OUT_CLR = (1 << self->loc);
+                SIO_GPIO_OE_SET = (1 << self->loc);
+            }
+            else if (self->init == 1)
+            {
+                SIO_GPIO_OUT_SET = (1 << self->loc);
+                SIO_GPIO_OE_SET = (1 << self->loc);
+            }
             break;
         case GPIO_MODE_OPEN_DRAIN:
             pad_config_val = 
-        PADS_BANK0_GPIO0_DRIVE(self->drive)
+                PADS_BANK0_GPIO0_DRIVE(self->drive)
                |PADS_BANK0_GPIO0_SLEWFAST(self->slew);
             SIO_GPIO_OUT_CLR = (1 << self->loc);
+            if (self->init == 0)
+            {
+                SIO_GPIO_OE_SET = (1 << self->loc);
+            }
             break;
         default: /* IN is safe default */
             pad_config_val = 
@@ -122,7 +136,7 @@ inline void __attribute__((always_inline)) gpio_start(const gpio_t *self)
             break;
     }
     pad_config_regs[self->loc] = pad_config_val;
-    gpio_regs[self->loc].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL(5);
+    gpio_regs[self->loc].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL(self->mux);
 }
 
 void gpio_set(const gpio_t *self)
