@@ -79,7 +79,7 @@ bool spi0_init( const spi_config_t config )
     return true;
 }
 
-_Bool spi0_write( uint8_t x)
+bool spi0_write( uint8_t x)
 {
     _Bool retval = false;
     if( SPI0_SSPSR & SPI0_SSPSR_TNF_MASK )
@@ -90,7 +90,7 @@ _Bool spi0_write( uint8_t x)
     return retval;
 }
 
-_Bool spi0_read( uint8_t *x)
+bool spi0_read( uint8_t *x)
 {
     _Bool retval = false;
     if( SPI0_SSPSR & SPI0_SSPSR_RNE_MASK )
