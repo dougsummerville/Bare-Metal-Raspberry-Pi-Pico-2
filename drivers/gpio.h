@@ -28,122 +28,153 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <assert.h>
 
-typedef enum {
-    GPIO_FUNC_HSTX      = 0,
-    GPIO_FUNC_SPI       = 1,
-    GPIO_FUNC_UART      = 2,
-    GPIO_FUNC_I2C       = 3,
-    GPIO_FUNC_PWM       = 4,
-    GPIO_FUNC_SIO       = 5,
-    GPIO_FUNC_PIO0      = 6,
-    GPIO_FUNC_PIO1      = 7,
-    GPIO_FUNC_PIO2      = 8,
-    GPIO_FUNC_GPCK      = 9,
-    GPIO_FUNC_USB       = 10,
-    GPIO_FUNC_UART_AUX  = 11,
-    GPIO_FUNC_NULL      = 0x1f
-} gpio_function_t;
+#define GPIO_FUNC_HSTX       ((uint8_t)0)
+#define GPIO_FUNC_SPI        ((uint8_t)1)
+#define GPIO_FUNC_UART       ((uint8_t)2)
+#define GPIO_FUNC_I2C        ((uint8_t)3)
+#define GPIO_FUNC_PWM        ((uint8_t)4)
+#define GPIO_FUNC_SIO        ((uint8_t)5)
+#define GPIO_FUNC_PIO0       ((uint8_t)6)
+#define GPIO_FUNC_PIO1       ((uint8_t)7)
+#define GPIO_FUNC_PIO2       ((uint8_t)8)
+#define GPIO_FUNC_GPCK       ((uint8_t)9)
+#define GPIO_FUNC_USB        ((uint8_t)10)
+#define GPIO_FUNC_UART_AUX   ((uint8_t)11)
+#define GPIO_FUNC_NONE       ((uint8_t)0x1f)
 
-typedef enum {
-    GPIO_MODE_IN,
-    GPIO_MODE_OUT,
-    GPIO_MODE_INOUT,
-    GPIO_MODE_OPEN_DRAIN,
-    GPIO_MODE_COUNT
-} gpio_mode_t;
+#define GPIO_MODE_IN ((uint8_t)0)
+#define GPIO_MODE_OUT ((uint8_t)1)
+#define GPIO_MODE_INOUT ((uint8_t)2)
+#define GPIO_MODE_OPEN_DRAIN ((uint8_t)3)
+#define GPIO_MODE_ANALOG ((uint8_t)4)
+#define GPIO_MODE_DISABLED ((uint8_t)5)
 
-typedef enum {
-    GPIO_DRIVE_STRENGTH_NONE=0,
-    GPIO_DRIVE_STRENGTH_2MA=0, 
-    GPIO_DRIVE_STRENGTH_4MA, 
-    GPIO_DRIVE_STRENGTH_8MA, 
-    GPIO_DRIVE_STRENGTH_12MA
-}gpio_drive_strength_t ;
+#define GPIO_DRIVE_STRENGTH_NONE ((uint8_t)0)
+#define GPIO_DRIVE_STRENGTH_2MA ((uint8_t)0) 
+#define GPIO_DRIVE_STRENGTH_4MA ((uint8_t)1)
+#define GPIO_DRIVE_STRENGTH_8MA ((uint8_t)2)
+#define GPIO_DRIVE_STRENGTH_12MA ((uint8_t)3)
 
-typedef enum {
-    GPIO_PULL_NONE=0,
-    GPIO_PULL_DOWN=1,
-    GPIO_PULL_LOW=1,
-    GPIO_PULL_UP=2,
-    GPIO_PULL_HIGH=2
-}gpio_pull_direction_t;
+#define GPIO_PULL_NONE ((uint8_t)0)
+#define GPIO_PULL_DOWN ((uint8_t)1)
+#define GPIO_PULL_LOW ((uint8_t)1)
+#define GPIO_PULL_UP ((uint8_t)2)
+#define GPIO_PULL_HIGH ((uint8_t)2)
 
-typedef enum {
-    GPIO_SCHMITT_NONE=0,
-    GPIO_SCHMITT_DISABLE=0,
-    GPIO_SCHMITT_ENABLE
-}gpio_schmitt_t;
+#define GPIO_SCHMITT_NONE ((uint8_t)0)
+#define GPIO_SCHMITT_DISABLE ((uint8_t)0)
+#define GPIO_SCHMITT_ENABLE ((uint8_t)1)
 
-typedef enum {
-    GPIO_SLEW_NONE=0,
-    GPIO_SLEW_LOW=0,
-    GPIO_SLEW_HIGH=1
-}gpio_slew_t;
+#define GPIO_SLEW_NONE ((uint8_t)0)
+#define GPIO_SLEW_LOW ((uint8_t)0)
+#define GPIO_SLEW_HIGH ((uint8_t)1)
+
+#define GPIO_INIT_LOW ((uint8_t)0)
+#define GPIO_INIT_HIGH ((uint8_t)1)
+#define GPIO_INIT_NONE ((uint8_t)2)
+#define GPIO_INIT_INPUT ((uint8_t)3)
+#define GPIO_INIT_HIGH_IMPEDANCE ((uint8_t)3)
+
+#define GPIO_INPUT_DISABLE ((uint8_t)0)
+#define GPIO_INPUT_ENABLE ((uint8_t)1)
+
+#define GPIO_OUTPUT_DISABLE ((uint8_t)1)
+#define GPIO_OUTPUT_ENABLE ((uint8_t)0)
 
 typedef const struct gpio gpio_t;
 typedef struct gpio mutable_gpio_t;
 
-typedef enum {
-GPIO_INIT_LOW,
-GPIO_INIT_HIGH,
-GPIO_INIT_NONE,
-GPIO_INIT_INPUT
-} gpio_init_t;
-
 struct gpio{
     uint8_t loc;
-    gpio_function_t mux;
-    gpio_mode_t mode;
-    gpio_drive_strength_t drive; 
-    gpio_slew_t slew;
-    gpio_init_t init;
-    gpio_pull_direction_t pull; 
-    gpio_schmitt_t schmitt;
+    uint8_t mode;
+    uint8_t init;
+    uint8_t slew:1;
+    uint8_t schmitt:1;
+    uint8_t pull:2;
+    uint8_t drive:2;
+    uint8_t ie:1;
+    uint8_t od:1;
+    uint8_t func:3;
 };
 
-#define GPIO_OUTPUT_PIN(pin_, init_, drive_, slew_) { \
-    pin_, \
-    GPIO_FUNC_SIO, \
-    GPIO_MODE_OUT, \
-    drive_, \
-    slew_, \
-    init_, \
-    GPIO_PULL_NONE, \
-    GPIO_SCHMITT_NONE \
+#define GPIO_OUTPUT_PIN(loc_, init_, drive_, slew_) { \
+    .loc     = (loc_), \
+    .mode    = GPIO_MODE_OUT, \
+    .init    = (init_), \
+    .slew    = (slew_), \
+    .schmitt = GPIO_SCHMITT_NONE, \
+    .pull    = GPIO_PULL_NONE, \
+    .drive   = (drive_), \
+    .ie      = GPIO_INPUT_DISABLE, \
+    .od      = GPIO_OUTPUT_ENABLE, \
+    .func    = GPIO_FUNC_SIO \
 }
 
-#define GPIO_OPENDRAIN_PIN(pin_, init_, drive_, slew_) { \
-    pin_, \
-    GPIO_FUNC_SIO, \
-    GPIO_MODE_OPEN_DRAIN, \
-    drive_, \
-    slew_, \
-    init_, \
-    GPIO_PULL_NONE, \
-    GPIO_SCHMITT_NONE \
+#define GPIO_OPENDRAIN_PIN(loc_, init_, drive_, slew_) { \
+    .loc     = (loc_), \
+    .mode    = GPIO_MODE_OPEN_DRAIN, \
+    .init    = (init_), \
+    .slew    = (slew_), \
+    .schmitt = GPIO_SCHMITT_NONE, \
+    .pull    = GPIO_PULL_NONE, \
+    .drive   = (drive_), \
+    .ie      = GPIO_INPUT_DISABLE, \
+    .od      = GPIO_OUTPUT_ENABLE, \
+    .func    = GPIO_FUNC_SIO \
 }
 
-#define GPIO_INPUT_PIN(pin_, pull_, schmitt_) { \
-    pin_, \
-    GPIO_FUNC_SIO, \
-    GPIO_MODE_IN, \
-    GPIO_DRIVE_STRENGTH_NONE, \
-    GPIO_SLEW_NONE, \
-    GPIO_INIT_NONE, \
-    pull_, \
-    schmitt_ \
+#define GPIO_ANALOG_PIN(loc_) { \
+    .loc     = (loc_), \
+    .mode    = GPIO_MODE_ANALOG, \
+    .init    = GPIO_INIT_NONE, \
+    .slew    = GPIO_SLEW_NONE, \
+    .schmitt = GPIO_SCHMITT_NONE, \
+    .pull    = GPIO_PULL_NONE, \
+    .drive   = GPIO_DRIVE_STRENGTH_NONE, \
+    .ie      = GPIO_INPUT_DISABLE, \
+    .od      = GPIO_OUTPUT_DISABLE, \
+    .func    = GPIO_FUNC_NONE \
 }
 
-#define GPIO_INOUT_PIN(pin_, init_, pull_, schmitt_, drive_, slew_) { \
-    pin_, \
-    GPIO_FUNC_SIO, \
-    GPIO_MODE_INOUT, \
-    drive_, \
-    slew_, \
-    init_, \
-    pull_, \
-    schmitt_ \
+//back to reset state
+#define GPIO_DISABLED_PIN(loc_) { \
+    .loc     = (loc_), \
+    .mode    = GPIO_MODE_DISABLED, \
+    .init    = GPIO_INIT_NONE, \
+    .slew    = GPIO_SLEW_NONE, \
+    .schmitt = GPIO_SCHMITT_NONE, \
+    .pull    = GPIO_PULL_DOWN, \
+    .drive   = GPIO_DRIVE_STRENGTH_NONE, \
+    .ie      = GPIO_INPUT_DISABLE, \
+    .od      = GPIO_OUTPUT_DISABLE, \
+    .func    = GPIO_FUNC_NONE \
+}
+#define GPIO_INPUT_PIN(loc_, pull_, schmitt_) { \
+    .loc     = (loc_), \
+    .mode    = GPIO_MODE_IN, \
+    .init    = GPIO_INIT_NONE, \
+    .slew    = GPIO_SLEW_NONE, \
+    .schmitt = (schmitt_), \
+    .pull    = (pull_), \
+    .drive   = GPIO_DRIVE_STRENGTH_NONE, \
+    .ie      = GPIO_INPUT_ENABLE, \
+    .od      = GPIO_OUTPUT_DISABLE, \
+    .func    = GPIO_FUNC_SIO \
+}
+
+#define GPIO_INOUT_PIN(loc_, init_, pull_, schmitt_, drive_, slew_) { \
+    .loc     = (loc_), \
+    .mode    = GPIO_MODE_INOUT, \
+    .init    = (init_), \
+    .slew    = (slew_), \
+    .schmitt = (schmitt_), \
+    .pull    = (pull_), \
+    .drive   = (drive_), \
+    .ie      = GPIO_INPUT_ENABLE, \
+    .od      = GPIO_OUTPUT_ENABLE, \
+    .func    = GPIO_FUNC_SIO \
 }
 
 void gpio_init( void );

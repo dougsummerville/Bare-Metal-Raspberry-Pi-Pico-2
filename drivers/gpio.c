@@ -24,6 +24,10 @@
  * Generic GPIO Class written in C to demonstrate basic OOP in C
  *
  * to use interrupts, compile with CFLAGS=-DUSE_GPIO_IRQ
+ *
+ * Assumes pin will not change type during normal operation to make the common
+ * case fast. If needed, change to DISABLED before swithching to new mode.
+ *
  */
 
 #include "gpio.h"
@@ -82,61 +86,51 @@ void gpio_init( void )
 
 inline void __attribute__((always_inline)) gpio_start(const gpio_t *self)
 {
-    uint32_t pad_config_val = 0;
+    pad_config_regs[self->loc] = 
+        PADS_BANK0_GPIO0_OD(self->od)
+       |PADS_BANK0_GPIO0_IE(self->ie)
+       |PADS_BANK0_GPIO0_DRIVE(self->drive)
+       |PADS_BANK0_GPIO0_PUE(self->pull==GPIO_PULL_UP ? 1:0)
+       |PADS_BANK0_GPIO0_PDE(self->pull==GPIO_PULL_DOWN ? 1:0)
+       |PADS_BANK0_GPIO0_SCHMITT(self->schmitt)
+       |PADS_BANK0_GPIO0_SLEWFAST(self->slew);
 
-    switch (self->mode)
+    gpio_regs[self->loc].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL(self->func);
+
+    switch( self-> mode )
     {
+        case GPIO_MODE_IN:
+            break;
         case GPIO_MODE_OUT:
-            pad_config_val =
-                PADS_BANK0_GPIO0_DRIVE(self->drive)
-               |PADS_BANK0_GPIO0_SLEWFAST(self->slew);
-            if (self->init == 0)
-            {
-                SIO_GPIO_OUT_CLR = (1 << self->loc);
-            }
+            if( self->init == 0 )
+                SIO_GPIO_OUT_CLR=(1<<self->loc);
             else
-            {
-                SIO_GPIO_OUT_SET = (1 << self->loc);
-            }
-            SIO_GPIO_OE_SET = (1 << self->loc);
+                SIO_GPIO_OUT_SET=(1<<self->loc);
+            SIO_GPIO_OE_SET=(1<<self->loc);
             break;
         case GPIO_MODE_INOUT:
-            pad_config_val = 
-                PADS_BANK0_GPIO0_IE(1)
-               |PADS_BANK0_GPIO0_DRIVE(self->drive)
-               |PADS_BANK0_GPIO0_SLEWFAST(self->slew);
-            if (self->init == 0)
+            if( self->init == 0 )
             {
-                SIO_GPIO_OUT_CLR = (1 << self->loc);
-                SIO_GPIO_OE_SET = (1 << self->loc);
+                SIO_GPIO_OUT_CLR=(1<<self->loc);
+                SIO_GPIO_OE_SET=(1<<self->loc);
             }
-            else if (self->init == 1)
+            else if( self->init == 1 )
             {
-                SIO_GPIO_OUT_SET = (1 << self->loc);
-                SIO_GPIO_OE_SET = (1 << self->loc);
+                SIO_GPIO_OUT_SET=(1<<self->loc);
+                SIO_GPIO_OE_SET=(1<<self->loc);
             }
             break;
         case GPIO_MODE_OPEN_DRAIN:
-            pad_config_val = 
-                PADS_BANK0_GPIO0_DRIVE(self->drive)
-               |PADS_BANK0_GPIO0_SLEWFAST(self->slew);
-            SIO_GPIO_OUT_CLR = (1 << self->loc);
-            if (self->init == 0)
+            if( self->init == 0 )
             {
-                SIO_GPIO_OE_SET = (1 << self->loc);
+                SIO_GPIO_OUT_CLR=(1<<self->loc);
+                SIO_GPIO_OE_SET=(1<<self->loc);
             }
             break;
-        default: /* IN is safe default */
-            pad_config_val = 
-                PADS_BANK0_GPIO0_OD(1)
-               |PADS_BANK0_GPIO0_IE(1)
-               |PADS_BANK0_GPIO0_PUE(self->pull == GPIO_PULL_UP ? 1 : 0)
-               |PADS_BANK0_GPIO0_PDE(self->pull == GPIO_PULL_DOWN ? 1 : 0)
-               |PADS_BANK0_GPIO0_SCHMITT(self->schmitt);
+        case GPIO_MODE_DISABLED:
+        case GPIO_MODE_ANALOG:
             break;
     }
-    pad_config_regs[self->loc] = pad_config_val;
-    gpio_regs[self->loc].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL(self->mux);
 }
 
 void gpio_set(const gpio_t *self)
