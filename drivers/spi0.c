@@ -43,6 +43,16 @@
 bool spi0_init( const spi_config_t config )
 //void spi0_init()
 {
+    uint32_t divider=74000/config.freq_khz;
+    //if config is const this should be optimized away
+    if( divider ==0 
+        ||divider > 256 
+        ||config.mode.num > 3 
+        ||config.num_data_bits < 4 
+        || config.num_data_bits > 16 )
+    {
+        return false;
+    }
     CLOCKS_CLK_PERI_CTRL_SET = CLOCKS_CLK_PERI_CTRL_ENABLE(1);
     while ( !(CLOCKS_CLK_PERI_CTRL & CLOCKS_CLK_PERI_CTRL_ENABLED_MASK)) 
     {
@@ -55,17 +65,8 @@ bool spi0_init( const spi_config_t config )
         /*empty polling loop*/
     }
 
-    /* Smallest value os SSPCPSR is 2, which divides 144 MHz to 72 
-     * SCR is set to 7 to divide further by 8 to get 9 MHz
-     * which is as close to 10 MHz without going over
-     */
-
     SPI0_SSPCPSR = 2;
 
-//#define MOTOROLA_CPHA 1
-//#define MOTOROLA_CPOL 1
-//#define DATA_BITS 8
-    uint32_t divider=74000/config.freq_khz;
     SPI0_SSPCR0 =
           SPI0_SSPCR0_SCR(divider-1) 
         | SPI0_SSPCR0_SPH(config.mode.cpha)
@@ -73,13 +74,8 @@ bool spi0_init( const spi_config_t config )
         | SPI0_SSPCR0_FRF(0)
         | SPI0_SSPCR0_DSS(config.num_data_bits-1);
 
-    //SPI0_SSPCR1 =
-          //SPI0_SSPCR1_SOD(0)
-        //| SPI0_SSPCR1_MS(0)
-        //| SPI0_SSPCR1_SSE(0)
-        //| SPI0_SSPCR1_LBM(0);
- 
     SPI0_SSPCR1_SET = SPI0_SSPCR1_SSE(1);
+
     return true;
 }
 
