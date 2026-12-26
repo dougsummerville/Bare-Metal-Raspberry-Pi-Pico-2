@@ -33,6 +33,6 @@ void adc_init( void );
 
 void adc_start_conversion( adc_channel_t );
 
-_Bool adc_get_result( uint16_t *result );
+bool adc_get_result( uint16_t *result );
 
 #endif

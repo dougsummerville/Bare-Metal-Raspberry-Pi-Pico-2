@@ -95,9 +95,9 @@ void adc_start_conversion( adc_channel_t channel )
        |ADC_CS_START_ONCE(1);
 }
 
-_Bool adc_get_result( uint16_t *result )
+bool adc_get_result( uint16_t *result )
 {
-    _Bool retval = false;
+    bool retval = false;
     if( ADC_CS & ADC_CS_READY_MASK )
     {
         retval = true;
