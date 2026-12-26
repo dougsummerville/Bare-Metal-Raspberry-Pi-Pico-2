@@ -84,19 +84,23 @@ typedef enum {
 typedef const struct gpio gpio_t;
 typedef struct gpio mutable_gpio_t;
 
+typedef enum {
+GPIO_INIT_LOW,
+GPIO_INIT_HIGH,
+GPIO_INIT_NONE,
+GPIO_INIT_INPUT
+} gpio_init_t;
+
 struct gpio{
     uint8_t loc;
     gpio_function_t mux;
     gpio_mode_t mode;
     gpio_drive_strength_t drive; 
     gpio_slew_t slew;
-    bool init;
+    gpio_init_t init;
     gpio_pull_direction_t pull; 
     gpio_schmitt_t schmitt;
 };
-
-#define GPIO_INIT_NONE 2
-#define GPIO_INIT_INPUT 3
 
 #define GPIO_OUTPUT_PIN(pin_, init_, drive_, slew_) { \
     pin_, \
