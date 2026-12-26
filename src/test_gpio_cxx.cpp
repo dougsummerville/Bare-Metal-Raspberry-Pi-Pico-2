@@ -23,17 +23,17 @@
 /* Example program for C++ wrapper on GPIO pin driver. 
  * Outputs value of active-low switch on GPIO 1 to Pico2 on-board LED.
  *
- * Build Command: LIBS="gpiopin.o" make test_gpio.uf2
+ * Build Command: LIBS="gpio.o" make test_gpio_cxx.uf2
  */
 
-#include "gpiopin.hpp"
+#include "gpio.hpp"
 
 int main()
 {
-    gpio_subsystem_init();
+    gpio_init();
 
-    constexpr GpioPin ledpin = GpioPin::output(25, true);
-    constexpr GpioPin swpin  = GpioPin::input(1, GPIO_PIN_PULL_UP);
+    constexpr Gpio ledpin = Gpio::output(25);
+    constexpr Gpio swpin  = Gpio::input(1, GPIO_PULL_UP);
 
     ledpin.start();
     swpin.start();
