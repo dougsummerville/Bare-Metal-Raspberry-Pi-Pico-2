@@ -29,9 +29,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <rp2350/resets.h>
-#include <rp2350/sio.h>
-#include <rp2350/io_bank0.h>
-#include <rp2350/pads_bank0.h>
 #include <rp2350/spi.h>
 #include <rp2350/clocks.h>
 
