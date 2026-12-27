@@ -58,7 +58,7 @@ ifeq ($(USE_LTO),1)
     LDFLAGS += -Xlinker -gc-sections
 endif
 
-OBJS = _$(EXECUTE_FROM)_init.o crt0.o
+OBJS = startup.o crt0.o
 
 #floating point- LDFLAGS cn be comment out if not using printf
 ifeq ($(USE_FPU),1)
@@ -77,11 +77,7 @@ ifeq ($(USE_NEWLIB),1)
     OBJS     += _newlib_stubs.o
 endif
 
-ifeq ($(EXECUTE_FROM),ram_only)
-    CFLAGS += -DCRT0_SKIP_MEM_INIT
-endif
-
-LINKSCRIPT=baremetal/_$(EXECUTE_FROM).ld 
+LINKSCRIPT=baremetal/$(EXECUTE_FROM).ld 
 
 .PHONY:	clean usage 
 
@@ -96,7 +92,7 @@ usage:
 clean:
 	-rm -f *.o *.out *.bin *.raw *.elf *.uf2 *.tmp
 
-_crt0.o %_init.o: CFLAGS += -fno-lto -Wno-pedantic
+crt0.o startup.o: CFLAGS += -fno-lto -Wno-pedantic -DEXECUTE_FROM_$(EXECUTE_FROM)
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c -Wno-unused-function $< -o $@
