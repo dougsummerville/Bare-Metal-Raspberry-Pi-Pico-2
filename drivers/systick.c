@@ -64,6 +64,17 @@ void systick_init(const uint32_t systick_period_us)
             | M33_SYST_CSR_TICKINT(1);
 }
 
+void systick_delay_ticks( uint32_t ticks )
+{
+    while( ticks )
+    {
+        while( !systick_take_tick() )
+        {
+            /* empty polling loop */
+        }
+        ticks--;
+    }
+}
 uint64_t systick_get_time_us( void ){
     uint32_t last_primask;
     uint64_t retval;

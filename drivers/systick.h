@@ -25,7 +25,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-void systick_init(uint32_t systick_period_us);
+void systick_init(const uint32_t systick_period_us);
 bool systick_take_tick( void );
 uint64_t systick_get_time_us( void );
+void systick_delay_ticks( uint32_t ticks);
 #endif
