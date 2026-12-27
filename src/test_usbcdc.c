@@ -22,7 +22,7 @@
 
 /*Example program for the USB CDC Driver
  *
- * Build with LIBS="led.o usbcdc.o" make test_usbcdc.uf2
+ * Build with LIBS="pico2_led.o usbcdc.o" make test_usbcdc.uf2
  *
  */
 
