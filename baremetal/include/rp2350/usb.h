@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t addr_endp;
 		uint32_t addr_endp1;
@@ -227,6 +228,7 @@ typedef struct{
 #define usbctrl (*(USBCTRL_REG_BLOCKS volatile *)0x50110000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define USBCTRL_ADDR_ENDP (*(volatile uint32_t *)0x50110000)

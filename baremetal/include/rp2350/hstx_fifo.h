@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t stat;
 		uint32_t fifo;
@@ -49,6 +50,7 @@ typedef struct{
 /*IO Registers as struct*/
 
 #define hstx_fifo (*(HSTX_FIFO_REG_BLOCKS volatile *)0x50600000)
+#endif
 
 
 /*IO Registers AS MACROS*/

@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t sspcr0;
 		uint32_t sspcr1;
@@ -197,6 +198,7 @@ typedef struct{
 #define spi1 (*(SPI1_REG_BLOCKS volatile *)0x40088000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define SPI0_SSPCR0 (*(volatile uint32_t *)0x40080000)

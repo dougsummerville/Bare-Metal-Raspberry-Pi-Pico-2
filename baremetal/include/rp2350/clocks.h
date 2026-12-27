@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t clk_gpout0_ctrl;
 		uint32_t clk_gpout0_div;
@@ -254,6 +255,7 @@ typedef struct{
 
 #define clocks (*(CLOCKS_REG_BLOCKS volatile *)0x40010000)
 
+#endif
 
 /*IO Registers AS MACROS*/
 

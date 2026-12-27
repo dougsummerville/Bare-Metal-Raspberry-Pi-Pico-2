@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t ch0_read_addr;
 		uint32_t ch0_write_addr;
@@ -1526,6 +1527,7 @@ typedef struct{
 
 #define dma (*(DMA_REG_BLOCKS volatile *)0x50000000)
 
+#endif
 
 /*IO Registers AS MACROS*/
 

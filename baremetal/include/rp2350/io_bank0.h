@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t gpio0_status;
 		uint32_t gpio0_ctrl;
@@ -718,6 +719,7 @@ typedef struct{
 
 #define io_bank0 (*(IO_BANK0_REG_BLOCKS volatile *)0x40028000)
 
+#endif
 
 /*IO Registers AS MACROS*/
 

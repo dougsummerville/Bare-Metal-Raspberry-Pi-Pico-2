@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t bus_priority;
 		uint32_t bus_priority_ack;
@@ -86,6 +87,7 @@ typedef struct{
 
 #define busctrl (*(BUSCTRL_REG_BLOCKS volatile *)0x40068000)
 
+#endif
 
 /*IO Registers AS MACROS*/
 

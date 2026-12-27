@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t ctrl_status;
 		uint32_t trace_capture_fifo;
@@ -50,6 +51,7 @@ typedef struct{
 
 #define coresight_trace (*(CORESIGHT_TRACE_REG_BLOCKS volatile *)0x50700000)
 
+#endif
 
 /*IO Registers AS MACROS*/
 

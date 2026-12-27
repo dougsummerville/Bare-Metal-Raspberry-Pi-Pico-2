@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t direct_csr;
 		uint32_t direct_tx;
@@ -125,6 +126,8 @@ typedef struct{
 /*IO Registers as struct*/
 
 #define qmi (*(QMI_REG_BLOCKS volatile *)0x400d0000)
+
+#endif
 
 
 /*IO Registers AS MACROS*/

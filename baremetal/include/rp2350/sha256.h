@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t csr;
 		uint32_t wdata;
@@ -81,6 +82,8 @@ typedef struct{
 /*IO Registers as struct*/
 
 #define sha256 (*(SHA256_REG_BLOCKS volatile *)0x400f8000)
+
+#endif
 
 
 /*IO Registers AS MACROS*/

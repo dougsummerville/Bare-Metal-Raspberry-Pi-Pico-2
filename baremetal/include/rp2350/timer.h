@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t timehw;
 		uint32_t timelw;
@@ -205,6 +206,7 @@ typedef struct{
 #define timer1 (*(TIMER1_REG_BLOCKS volatile *)0x400b8000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define TIMER0_TIMEHW (*(volatile uint32_t *)0x400b0000)

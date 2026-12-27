@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t sw_lock0;
 		uint32_t sw_lock1;
@@ -1942,6 +1943,8 @@ typedef struct{
 
 #define otp_data_raw_guarded (*(OTP_DATA_RAW_GUARDED_REG_BLOCKS volatile *)0x4013c000)
 
+
+#endif
 
 /*IO Registers AS MACROS*/
 

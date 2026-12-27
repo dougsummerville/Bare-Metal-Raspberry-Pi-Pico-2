@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t nmi_mask0;
 		uint32_t nmi_mask1;
@@ -53,6 +54,8 @@ typedef struct{
 /*IO Registers as struct*/
 
 #define m33_eppb (*(M33_EPPB_REG_BLOCKS volatile *)0xe0000000)
+
+#endif
 
 
 /*IO Registers AS MACROS*/

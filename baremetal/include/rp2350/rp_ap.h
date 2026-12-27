@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t ctrl;
 		uint32_t dbgkey;
@@ -81,6 +82,8 @@ typedef struct{
 /*IO Registers as struct*/
 
 #define rp_ap (*(RP_AP_REG_BLOCKS volatile *)0x50700000)
+
+#endif
 
 
 /*IO Registers AS MACROS*/

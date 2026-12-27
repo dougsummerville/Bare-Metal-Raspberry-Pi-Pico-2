@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t voltage_select;
 		uint32_t gpio_qspi_sclk;
@@ -69,6 +70,8 @@ typedef struct{
 /*IO Registers as struct*/
 
 #define pads_qspi (*(PADS_QSPI_REG_BLOCKS volatile *)0x40040000)
+
+#endif
 
 
 /*IO Registers AS MACROS*/

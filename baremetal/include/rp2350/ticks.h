@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t proc0_ctrl;
 		uint32_t proc0_cycles;
@@ -115,6 +116,7 @@ typedef struct{
 #define ticks (*(TICKS_REG_BLOCKS volatile *)0x40108000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define TICKS_PROC0_CTRL (*(volatile uint32_t *)0x40108000)

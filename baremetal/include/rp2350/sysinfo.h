@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t chip_id;
 		uint32_t package_sel;
@@ -63,6 +64,7 @@ typedef struct{
 #define sysinfo (*(SYSINFO_REG_BLOCKS volatile *)0x40000000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define SYSINFO_CHIP_ID (*(volatile uint32_t *)0x40000000)

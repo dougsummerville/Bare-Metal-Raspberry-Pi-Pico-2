@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t RSVD0[512];
 		uint32_t write_once0;
@@ -90,6 +91,7 @@ typedef struct{
 
 #define bootram (*(BOOTRAM_REG_BLOCKS volatile *)0x400e0000)
 
+#endif
 
 /*IO Registers AS MACROS*/
 

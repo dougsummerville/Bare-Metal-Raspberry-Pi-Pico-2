@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t cs;
 		uint32_t result;
@@ -78,6 +79,7 @@ typedef struct{
 
 #define adc (*(ADC_REG_BLOCKS volatile *)0x400a0000)
 
+#endif
 
 /*IO Registers AS MACROS*/
 

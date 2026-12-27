@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t platform;
 		uint32_t RSVD0[1023];
@@ -47,6 +48,7 @@ typedef struct{
 #define tbman (*(TBMAN_REG_BLOCKS volatile *)0x40160000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define TBMAN_PLATFORM (*(volatile uint32_t *)0x40160000)

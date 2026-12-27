@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t ic_con;
 		uint32_t ic_tar;
@@ -420,6 +421,7 @@ typedef struct{
 
 #define i2c1 (*(I2C1_REG_BLOCKS volatile *)0x40098000)
 
+#endif
 
 /*IO Registers AS MACROS*/
 

@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t cs;
 		uint32_t pwr;
@@ -116,6 +117,8 @@ typedef struct{
 
 #define pll_usb (*(PLL_USB_REG_BLOCKS volatile *)0x40058000)
 
+
+#endif
 
 /*IO Registers AS MACROS*/
 

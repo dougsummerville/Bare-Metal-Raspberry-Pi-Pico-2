@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t stream;
 		uint32_t qmi_direct_tx;
@@ -55,6 +56,7 @@ typedef struct{
 #define xip_aux (*(XIP_AUX_REG_BLOCKS volatile *)0x50500000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define XIP_AUX_STREAM (*(volatile uint32_t *)0x50500000)

@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t proc_config;
 		uint32_t proc_in_sync_bypass;
@@ -67,6 +68,7 @@ typedef struct{
 #define syscfg (*(SYSCFG_REG_BLOCKS volatile *)0x40008000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define SYSCFG_PROC_CONFIG (*(volatile uint32_t *)0x40008000)

@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t usbphy_dp_status;
 		uint32_t usbphy_dp_ctrl;
@@ -173,6 +174,8 @@ typedef struct{
 /*IO Registers as struct*/
 
 #define io_qspi (*(IO_QSPI_REG_BLOCKS volatile *)0x40030000)
+
+#endif
 
 
 /*IO Registers AS MACROS*/

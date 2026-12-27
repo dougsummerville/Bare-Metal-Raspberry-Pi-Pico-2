@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t uartdr;
 		uint32_t uartrsr;
@@ -245,6 +246,7 @@ typedef struct{
 #define uart1 (*(UART1_REG_BLOCKS volatile *)0x40078000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define UART0_UARTDR (*(volatile uint32_t *)0x40070000)

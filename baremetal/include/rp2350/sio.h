@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t cpuid;
 		uint32_t gpio_in;
@@ -269,6 +270,7 @@ typedef struct{
 #define sio_nonsec (*(SIO_NONSEC_REG_BLOCKS volatile *)0xd0020000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define SIO_CPUID (*(volatile uint32_t *)0xd0000000)

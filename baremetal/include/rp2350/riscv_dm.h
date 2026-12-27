@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t RSVD0[4];
 		uint32_t data0;
@@ -137,6 +138,8 @@ typedef struct{
 /*IO Registers as struct*/
 
 #define riscv_dm (*(RISCV_DM_REG_BLOCKS volatile *)0x50700000)
+
+#endif
 
 
 /*IO Registers AS MACROS*/

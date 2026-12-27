@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t lock;
 		uint32_t force_core_ns;
@@ -278,6 +279,7 @@ typedef struct{
 
 #define accessctrl (*(ACCESSCTRL_REG_BLOCKS volatile *)0x40060000)
 
+#endif
 
 /*IO Registers AS MACROS*/
 

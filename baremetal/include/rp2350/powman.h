@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t badpasswd;
 		uint32_t vreg_ctrl;
@@ -281,6 +282,8 @@ typedef struct{
 /*IO Registers as struct*/
 
 #define powman (*(POWMAN_REG_BLOCKS volatile *)0x40100000)
+
+#endif
 
 
 /*IO Registers AS MACROS*/

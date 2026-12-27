@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t ctrl;
 		uint32_t RSVD0;
@@ -369,6 +370,7 @@ typedef struct{
 #define xip_aux (*(XIP_AUX_REG_BLOCKS volatile *)0x50500000)
 
 
+#endif
 /*IO Registers AS MACROS*/
 
 #define XIP_CTRL (*(volatile uint32_t *)0x10000000)

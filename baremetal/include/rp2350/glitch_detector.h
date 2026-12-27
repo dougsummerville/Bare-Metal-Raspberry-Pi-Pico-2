@@ -30,6 +30,7 @@
 
 #define ALL1 ((uint32_t)0xFFFFFFFF)
 
+#ifdef USE_HW_STRUCT_OVERLAYS
 typedef struct{
 		uint32_t arm;
 		uint32_t disarm;
@@ -66,6 +67,7 @@ typedef struct{
 
 #define glitch_detector (*(GLITCH_DETECTOR_REG_BLOCKS volatile *)0x40158000)
 
+#endif
 
 /*IO Registers AS MACROS*/
 
