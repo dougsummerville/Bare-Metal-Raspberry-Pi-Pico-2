@@ -32,7 +32,7 @@ int main()
 {
     gpio_init();
 
-    constexpr Gpio ledpin = Gpio::output(25,0);
+    constexpr Gpio ledpin = Gpio::output(25, false);
     constexpr Gpio swpin  = Gpio::input(1, GPIO_PULL_UP);
 
     ledpin.start();

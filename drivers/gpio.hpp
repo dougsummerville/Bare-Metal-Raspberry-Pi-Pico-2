@@ -36,16 +36,16 @@ public:
     constexpr explicit Gpio(const gpio_t & gpio) : gpio_(gpio) {}
 
     static constexpr Gpio output(
-        uint8_t pin, 
-        gpio_init_t init = GPIO_INIT_LOW,
-        gpio_drive_strength_t drive = GPIO_DRIVE_STRENGTH_2MA,
-        gpio_slew_t slew = GPIO_SLEW_LOW
+        uint8_t loc, 
+        uint8_t init = GPIO_INIT_LOW,
+        uint8_t drive = GPIO_DRIVE_STRENGTH_2MA,
+        uint8_t slew = GPIO_SLEW_LOW
         ) 
         {
             return Gpio(
                 gpio_t{
-                    pin,
-            GPIO_FUNC_SIO,
+                    loc,
+                    GPIO_FUNC_SIO,
                     GPIO_MODE_OUT,
                     drive,
                     slew,
@@ -56,25 +56,15 @@ public:
             );
         }
 
-    static constexpr Gpio output(
-        uint8_t pin,
-        bool init, /*overload to allow false and 0*/
-        gpio_drive_strength_t drive = GPIO_DRIVE_STRENGTH_2MA,
-        gpio_slew_t slew = GPIO_SLEW_LOW
-    )
-    {
-        return output( pin, init ? GPIO_INIT_HIGH : GPIO_INIT_LOW, drive, slew);
-    }
-
     static constexpr Gpio input(
-        uint8_t pin,
-        gpio_pull_direction_t pull = GPIO_PULL_NONE,
-        gpio_schmitt_t schmitt = GPIO_SCHMITT_DISABLE
+        uint8_t loc,
+        uint8_t pull = GPIO_PULL_NONE,
+        uint8_t schmitt = GPIO_SCHMITT_DISABLE
         )
         {
             return Gpio(
                 gpio_t{
-                    pin,
+                    loc,
                     GPIO_FUNC_SIO,
                     GPIO_MODE_IN,
                     GPIO_DRIVE_STRENGTH_NONE,
@@ -87,15 +77,15 @@ public:
         }
 
     static constexpr Gpio open_drain(
-        uint8_t pin,
-        gpio_init_t init=GPIO_INIT_NONE,
-        gpio_drive_strength_t drive = GPIO_DRIVE_STRENGTH_2MA,
-        gpio_slew_t slew = GPIO_SLEW_LOW
+        uint8_t loc,
+        uint8_t init=GPIO_INIT_NONE,
+        uint8_t drive = GPIO_DRIVE_STRENGTH_2MA,
+        uint8_t slew = GPIO_SLEW_LOW
         ) 
         {
             return Gpio(
                 gpio_t{
-                    pin,
+                    loc,
                     GPIO_FUNC_SIO,
                     GPIO_MODE_OPEN_DRAIN,
                     drive,
@@ -108,27 +98,27 @@ public:
         }
 
     static constexpr Gpio open_drain(
-        uint8_t pin,
+        uint8_t loc,
         bool init, /*overload to allow false and 0*/
-        gpio_drive_strength_t drive = GPIO_DRIVE_STRENGTH_2MA,
-        gpio_slew_t slew = GPIO_SLEW_LOW
+        uint8_t drive = GPIO_DRIVE_STRENGTH_2MA,
+        uint8_t slew = GPIO_SLEW_LOW
     )
     {
-        return open_drain( pin, init ? GPIO_INIT_HIGH : GPIO_INIT_LOW, drive, slew);
+        return open_drain( loc, init ? GPIO_INIT_HIGH : GPIO_INIT_LOW, drive, slew);
     }
 
     static constexpr Gpio inout(
-       uint8_t pin,
-       gpio_init_t init = GPIO_INIT_NONE,
-       gpio_pull_direction_t pull = GPIO_PULL_NONE,
-       gpio_schmitt_t schmitt = GPIO_SCHMITT_DISABLE,
-       gpio_drive_strength_t drive = GPIO_DRIVE_STRENGTH_2MA,
-       gpio_slew_t slew = GPIO_SLEW_LOW
+       uint8_t loc,
+       uint8_t init = GPIO_INIT_NONE,
+       uint8_t pull = GPIO_PULL_NONE,
+       uint8_t schmitt = GPIO_SCHMITT_DISABLE,
+       uint8_t drive = GPIO_DRIVE_STRENGTH_2MA,
+       uint8_t slew = GPIO_SLEW_LOW
        )
        {
            return Gpio(
                gpio_t{
-                   pin,
+                   loc,
                    GPIO_FUNC_SIO,
                    GPIO_MODE_INOUT,
                    drive,
@@ -141,16 +131,16 @@ public:
        }
 
     static constexpr Gpio inout(
-       uint8_t pin,
+       uint8_t loc,
        bool init,
-       gpio_pull_direction_t pull = GPIO_PULL_NONE,
-       gpio_schmitt_t schmitt = GPIO_SCHMITT_DISABLE,
-       gpio_drive_strength_t drive = GPIO_DRIVE_STRENGTH_2MA,
-       gpio_slew_t slew = GPIO_SLEW_LOW
+       uint8_t pull = GPIO_PULL_NONE,
+       uint8_t schmitt = GPIO_SCHMITT_DISABLE,
+       uint8_t drive = GPIO_DRIVE_STRENGTH_2MA,
+       uint8_t slew = GPIO_SLEW_LOW
     )
     {
         return inout( 
-            pin, 
+            loc, 
             init ? GPIO_INIT_HIGH : GPIO_INIT_LOW,
             pull,
             schmitt,
