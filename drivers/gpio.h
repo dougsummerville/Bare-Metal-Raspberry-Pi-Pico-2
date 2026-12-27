@@ -96,7 +96,7 @@ struct gpio{
     uint8_t drive:2;
     uint8_t ie:1;
     uint8_t od:1;
-    uint8_t func:3;
+    uint8_t func:5;
 };
 
 #define GPIO_OUTPUT_PIN(loc_, init_, drive_, slew_) { \

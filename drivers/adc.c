@@ -31,7 +31,6 @@
 #include <rp2350/pll.h>
 #include <rp2350/resets.h>
 #include <rp2350/adc.h>
-#include <rp2350/pads_bank0.h>
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -39,16 +38,7 @@
 /******* Start of Configurable Stuff***********/
 /******* End of Configurable Stuff***********/
 
-//Analog pin(s) that can be used with this driver
-#define USE_ADC_PIN_26
-#define USE_ADC_PIN_27
-#define USE_ADC_PIN_28
-#define USE_ADC_PIN_29
-
-#define ADC_RESETS ( RESETS_RESET_ADC_MASK \
-           | RESETS_RESET_IO_BANK0_MASK \
-           | RESETS_RESET_PADS_BANK0_MASK \
-           )
+#define ADC_RESETS RESETS_RESET_ADC_MASK 
 
 
 void adc_init( void )
@@ -64,26 +54,6 @@ void adc_init( void )
         /*empty polling loop*/;
     }
 
-    const uint32_t pad_config = 
-        PADS_BANK0_GPIO26_OD(1) 
-        | PADS_BANK0_GPIO26_IE(0) 
-        | PADS_BANK0_GPIO26_DRIVE(0) 
-        | PADS_BANK0_GPIO26_PUE(0) 
-        | PADS_BANK0_GPIO26_PDE(0) 
-        | PADS_BANK0_GPIO26_SCHMITT(0) 
-        | PADS_BANK0_GPIO26_SLEWFAST(0);
-#ifdef USE_ADC_PIN_26
-    PADS_BANK0_GPIO26 = pad_config;
-#endif
-#ifdef USE_ADC_PIN_27
-    PADS_BANK0_GPIO27 = pad_config;
-#endif
-#ifdef USE_ADC_PIN_28
-    PADS_BANK0_GPIO28 = pad_config;
-#endif
-#ifdef USE_ADC_PIN_29
-    PADS_BANK0_GPIO29 = pad_config;
-#endif
 }
 
 void adc_start_conversion( adc_channel_t channel )
@@ -101,7 +71,7 @@ bool adc_get_result( uint16_t *result )
     if( ADC_CS & ADC_CS_READY_MASK )
     {
         retval = true;
-        *result = adc.result;
+        *result = ADC_RESULT;
     }
     return retval;
 }

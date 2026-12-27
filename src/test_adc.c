@@ -23,22 +23,29 @@
 /*
  * Demonstration of polling based ADC driver for RP2350.  
  * 
- * Build command: USE_NEWLIB=1 LIBS="usbcdc.o adc.o" make test_adc.uf2
+ * Build command: USE_NEWLIB=1 LIBS="timer0.o usbcdc.o gpio.o adc.o" make test_adc.uf2
  */
 
 #include "adc.h"
 #include <stdio.h>
 #include <stdbool.h>
 #include "usbcdc.h"
+#include "gpio.h"
+#include "timer0.h"
 
-int (* _stdin_getchar)( char *c) = usbcdc_getchar;
-int (* _stdout_putchar)( char c) = usbcdc_putchar;
+int (* _stdin_getchar)( void ) = usbcdc_console_getchar;
+int (* _stdout_putchar)( int ) = usbcdc_console_putchar;
 
 void main()
 {
+    
+	const gpio_t adc_pin = GPIO_ANALOG_PIN( 26 );
     __asm__ volatile ("cpsid i");
     usbcdc_init();
+    gpio_init();
+    gpio_start(&adc_pin);
     adc_init();
+    timer0_init();
     __asm__ volatile ("cpsie i");
 
     while(!usbcdc_is_dtr_active() )
@@ -46,12 +53,17 @@ void main()
         /* empty polling loop */
     }
 
+    timer0_delay_us(100000);
+
+    printf("Hit any key to get 3 ADC samples...\n\r");
+
     /*async main loop*/
     while(1)
     {
         uint16_t adc_out;
         uint32_t average=0;
-        while(getchar() == -1)
+	char unused;
+        while(!usbcdc_try_getchar(&unused))
         {
             /* empty polling loop */
         }
