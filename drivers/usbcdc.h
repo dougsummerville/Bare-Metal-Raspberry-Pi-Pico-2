@@ -29,8 +29,15 @@
 
 void usbcdc_init( void );
 bool usbcdc_is_enumerated( void );
-int usbcdc_getchar( char *c);
-int usbcdc_putchar( char c);
+bool usbcdc_try_getchar( char *c );
+char usbcdc_getchar( void );
+int usbcdc_console_getchar( void );
+bool usbcdc_try_console_getchar( int* c );
+bool usbcdc_try_putchar( char c );
+void usbcdc_putchar( char c);
+int usbcdc_console_putchar( int c);
+bool usbcdc_try_console_putchar( int c );
+
 bool usbcdc_is_dtr_active( void );
 bool usbcdc_is_rts_active( void );
 

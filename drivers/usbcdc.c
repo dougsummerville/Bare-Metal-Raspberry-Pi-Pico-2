@@ -422,14 +422,14 @@ static void prepare_in_buffer_on_ep( uint8_t ep )
 
 void USBCTRL_IRQ_Handler( void ) 
 {
-    uint32_t ints_req = usbctrl.ints; //read once saves repeated volatile loads
+    uint32_t ints_req = USBCTRL_INTS; //read once saves repeated volatile loads
     /*Received a USB reset 
      */
     if( ints_req  & USBCTRL_INTS_BUS_RESET_MASK )
     {
-        usbctrl.sie_status_clr = USBCTRL_SIE_STATUS_BUS_RESET_MASK;
+        USBCTRL_SIE_STATUS_CLR = USBCTRL_SIE_STATUS_BUS_RESET_MASK;
         //reset address
-        usbctrl.addr_endp = 0;
+        USBCTRL_ADDR_ENDP = 0;
         usb_device.addr = 0;
 
         //clear state
@@ -444,8 +444,8 @@ void USBCTRL_IRQ_Handler( void )
      */
     if( ints_req & USBCTRL_INTS_BUFF_STATUS_MASK)
     {
-        uint32_t ep_status = usbctrl.buff_status;
-        usbctrl.buff_status_clr = ep_status;
+        uint32_t ep_status = USBCTRL_BUFF_STATUS;
+        USBCTRL_BUFF_STATUS_CLR = ep_status;
         
         //EP0 IN 
         if( ep_status & USBCTRL_BUFF_STATUS_EP0_IN_MASK )
@@ -454,7 +454,7 @@ void USBCTRL_IRQ_Handler( void )
             //stage with old addr
             if( usb_device.addr ) 
             {
-                usbctrl.addr_endp = usb_device.addr;
+                USBCTRL_ADDR_ENDP = usb_device.addr;
                 usb_device.addr=0;
             }
             else if( usbram.ep_state[0].bytes_remaining ) 
@@ -474,17 +474,17 @@ void USBCTRL_IRQ_Handler( void )
                 rx_buffer.buf[rx_buffer.head] = *sdata++;
                 rx_buffer.head = rxhead_next();
             }
-	    if( rxbuf_space() >= USB_MAX_PACKET_SIZE )
-	    {
-		    free_ep_output_buf_and_toggle_data_sync(3);
-	    }
-	    else
-	    {
-	    /*Control flow.  EP3 stalls if output buffer not freed.
-	     * Unstalled in getchar()
-	     */
-		    usb_device.ep3_out_is_paused=true;
-	    }
+        if( rxbuf_space() >= USB_MAX_PACKET_SIZE )
+        {
+            free_ep_output_buf_and_toggle_data_sync(3);
+        }
+        else
+        {
+        /*Control flow.  EP3 stalls if output buffer not freed.
+         * Unstalled in getchar()
+         */
+            usb_device.ep3_out_is_paused=true;
+        }
         }
     }
 
@@ -492,7 +492,7 @@ void USBCTRL_IRQ_Handler( void )
      */
     if( ints_req  & USBCTRL_INTS_SETUP_REQ_MASK )
     {
-        usbctrl.sie_status_clr = USBCTRL_SIE_STATUS_SETUP_REC_MASK;
+        USBCTRL_SIE_STATUS_CLR = USBCTRL_SIE_STATUS_SETUP_REC_MASK;
 
         uint8_t desc_len = 0;
         uint8_t const *desc_ptr=0;
@@ -572,24 +572,24 @@ void usbcdc_init( void )
      */
 
     //Set auxsrc mux to 0 (USBPLL), Enable the clock, and wait for switch to finish
-    clocks.clk_usb_ctrl  = 
+    CLOCKS_CLK_USB_CTRL  = 
          CLOCKS_CLK_USB_CTRL_AUXSRC(0) 
         |CLOCKS_CLK_USB_CTRL_ENABLE_MASK;
 
-    while( !(clocks.clk_usb_selected & 0x1) )
+    while( !(CLOCKS_CLK_USB_SELECTED & 0x1) )
         continue;
     
     //Change divider to 1.0
-    clocks.clk_usb_div  =  CLOCKS_CLK_USB_DIV_INT(3);
+    CLOCKS_CLK_USB_DIV  =  CLOCKS_CLK_USB_DIV_INT(3);
     
     /*
      * USB Config
      */
 
     //Pull USB out of reset and wait until deasserted
-    resets.reset_clr = RESETS_RESET_USBCTRL_MASK;
+    RESETS_RESET_CLR = RESETS_RESET_USBCTRL_MASK;
 
-    while(! (resets.reset_done & RESETS_RESET_USBCTRL_MASK))
+    while(! (RESETS_RESET_DONE & RESETS_RESET_USBCTRL_MASK))
         continue;
     
     //Clear USB DPRAM (resets ring buffers as well)
@@ -597,26 +597,26 @@ void usbcdc_init( void )
         ((uint32_t *)USB_DPRAM_OFFSET)[i]=0;
         
     //Enable USB IRQ (5) and set priority, clear pending for good measure
-    m33.nvic_iser0 = (1<<14);
-    m33.nvic_ipr3 = (m33.nvic_ipr3 & ~ M33_NVIC_IPR3_PRI_N2_MASK) | M33_NVIC_IPR3_PRI_N2(USB_IRQ_PRIORITY); 
-    m33.nvic_icpr0 = (1<<14);
+    M33_NVIC_ISER0 = (1<<14);
+    M33_NVIC_IPR3 = (M33_NVIC_IPR3 & ~ M33_NVIC_IPR3_PRI_N2_MASK) | M33_NVIC_IPR3_PRI_N2(USB_IRQ_PRIORITY); 
+    M33_NVIC_ICPR0 = (1<<14);
 
     //connect usb to phy (should be by default)
-    usbctrl.usb_muxing = 
+    USBCTRL_USB_MUXING = 
          USBCTRL_USB_MUXING_TO_PHY(1) 
         |USBCTRL_USB_MUXING_SOFTCON(1);
-    usbctrl.usb_pwr = 
+    USBCTRL_USB_PWR = 
          USBCTRL_USB_PWR_VBUS_DETECT(1)
         |USBCTRL_USB_PWR_VBUS_DETECT_OVERRIDE_EN(1);
 
     //Enable controller in device mode
-    usbctrl.main_ctrl = USBCTRL_MAIN_CTRL_CONTROLLER_EN(1) ;
+    USBCTRL_MAIN_CTRL = USBCTRL_MAIN_CTRL_CONTROLLER_EN(1) ;
 
     //IRQ enabled for endpoint 0
-    usbctrl.sie_ctrl = USBCTRL_SIE_CTRL_EP0_INT_1BUF(1)
+    USBCTRL_SIE_CTRL = USBCTRL_SIE_CTRL_EP0_INT_1BUF(1)
         | USBCTRL_SIE_CTRL_RPU_OPT_MASK;
 
-    usbctrl.inte_set = 
+    USBCTRL_INTE_SET = 
          USBCTRL_INTE_BUS_RESET(1)
          |USBCTRL_INTE_SETUP_REQ(1)
         |USBCTRL_INTE_BUFF_STATUS(1);
@@ -665,49 +665,121 @@ void usbcdc_init( void )
     usbram.ep_state[3].buffer = (uint8_t *) usbram.data_buffer[2];
 
     //enable pull-ups to signal connect to host
-    usbctrl.sie_ctrl_set = USBCTRL_SIE_CTRL_PULLUP_EN(1);
+    USBCTRL_SIE_CTRL_SET = USBCTRL_SIE_CTRL_PULLUP_EN(1);
 }
 
-int usbcdc_getchar(char *c)
+bool usbcdc_try_getchar(char *c)
 {
     bool retval=0;
     if( !rxbuf_is_empty() )
     {
-	retval=1;
+        retval=1;
         *c = rx_buffer.buf[rx_buffer.tail];
         rx_buffer.tail = rxtail_next();
         if (usb_device.ep3_out_is_paused && rxbuf_space() >= USB_MAX_PACKET_SIZE)
         {
-	    const uint32_t primask=__get_primask();
+            const uint32_t primask=__get_primask();
             usb_device.ep3_out_is_paused = false;
-	    __disable_irq();
+            __disable_irq();
             free_ep_output_buf_and_toggle_data_sync(3);
-	    __set_primask(primask);
+            __set_primask(primask);
         }
     }
     return retval;
 }
-int usbcdc_putchar( char c)
-{
-    if( txbuf_is_full() )
-        return 0;
 
-    const uint32_t primask=__get_primask();;
-    __disable_irq();
-    tx_buffer.buf[tx_buffer.head] = c;
-    tx_buffer.head = txhead_next();
-    prepare_out_to_host();
-    __set_primask(primask);
-    return 1;
+static int console_filter( char c )
+{
+    if (c == '\r')
+        c = '\n';
+    return (int)(unsigned)c;
 }
+
+char usbcdc_getchar( void )
+{
+    char c;
+    while( !usbcdc_try_getchar( &c ) )
+    {
+        /* empty polling loop */
+    }
+    return c;
+}
+
+int usbcdc_console_getchar(void)
+{
+    char c = usbcdc_getchar();
+    return console_filter(c);
+}
+
+bool usbcdc_try_console_getchar(int *c)
+{
+    bool retval=false;
+    char val;
+    if( usbcdc_try_getchar( &val) )
+    {
+        *c=console_filter(val);
+        retval=true;
+    }
+    return retval;
+}
+
+
+void usbcdc_putchar( char c)
+{
+    while( !usbcdc_try_putchar( c ) )
+    {
+        /* empty polling loop */
+    }
+}
+
+bool usbcdc_try_putchar( char c)
+{
+    bool retval=false;
+    if( !txbuf_is_full() )
+    {
+        const uint32_t primask=__get_primask();
+        __disable_irq();
+        tx_buffer.buf[tx_buffer.head] = c;
+        tx_buffer.head = txhead_next();
+        prepare_out_to_host();
+        __set_primask(primask);
+        retval=true;
+    }
+    return retval;
+}
+
+bool usbcdc_try_console_putchar( int c)
+{
+    bool retval=false;
+    const uint8_t space_needed = (c=='\n') ? 2 : 1;
+    if( rxbuf_space() >= space_needed )
+    {
+        usbcdc_try_putchar((char)c);
+        if( c=='\n' )
+            usbcdc_try_putchar('\r');
+        retval=true;
+    }
+    return retval;
+}
+
+int usbcdc_console_putchar( int c)
+{
+    usbcdc_putchar((char)c);
+    if( c=='\n' )
+        usbcdc_putchar('\r');
+    return c;
+}
+
 bool usbcdc_is_enumerated( void )
 {
-    return usbctrl.addr_endp != 0 ;
+    return USBCTRL_ADDR_ENDP != 0 ;
 }
+
 bool usbcdc_is_dtr_active( void )
 {
     return usb_device.dtr;
 }
+
 bool usbcdc_is_rts_active( void )
 {
     return usb_device.rts;

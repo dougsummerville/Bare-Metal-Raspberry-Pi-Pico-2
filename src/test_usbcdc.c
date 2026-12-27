@@ -32,7 +32,6 @@
 
 int main()
 {
-    char c;
     const char prompt[]="Program will echo back each typed key\n\r";
 
     __disable_irq();
@@ -69,9 +68,6 @@ int main()
         usbcdc_putchar(*p);
 
     while(1){
-
-        if( usbcdc_getchar(&c)){
-            usbcdc_putchar(c);
-        }
+            usbcdc_putchar(usbcdc_getchar());
     }
 }
