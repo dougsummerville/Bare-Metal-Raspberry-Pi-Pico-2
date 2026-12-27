@@ -74,7 +74,7 @@ ifeq ($(USE_NEWLIB),1)
     CFLAGS += -DUSE_NEWLIB
     CXXFLAGS += -DUSE_NEWLIB
     LDFLAGS  += -specs=nano.specs
-    OBJS     += _newlib_stubs.o
+    OBJS     += newlib_stubs.o
 endif
 
 LINKSCRIPT=baremetal/$(EXECUTE_FROM).ld 
