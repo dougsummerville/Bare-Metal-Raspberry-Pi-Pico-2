@@ -58,25 +58,29 @@ bool spi0_init( const spi_config_t config);
 bool spi0_write( uint8_t x);
 bool spi0_read( uint8_t *x);
 
-#define SPI_OUTPUT_PIN(pin_) { \
-    pin_, \
-    GPIO_FUNC_SPI, \
-    GPIO_MODE_OUT, \
-    GPIO_DRIVE_STRENGTH_2MA, \
-    GPIO_SLEW_LOW, \
-    GPIO_INIT_NONE, \
-    GPIO_PULL_NONE, \
-    GPIO_SCHMITT_NONE \
+#define SPI_OUTPUT_PIN(loc_) { \
+    .loc     = (loc_), \
+    .mode    = GPIO_MODE_OUT, \
+    .init    = GPIO_INIT_NONE, \
+    .slew    = GPIO_SLEW_LOW, \
+    .schmitt = GPIO_SCHMITT_NONE, \
+    .pull    = GPIO_PULL_NONE, \
+    .drive   = GPIO_DRIVE_STRENGTH_2MA, \
+    .ie      = GPIO_INPUT_DISABLE, \
+    .od      = GPIO_OUTPUT_ENABLE, \
+    .func    = GPIO_FUNC_SPI \
 }
 
-#define SPI_INPUT_PIN(pin_) { \
-    pin_, \
-    GPIO_FUNC_SPI, \
-    GPIO_MODE_IN, \
-    GPIO_DRIVE_STRENGTH_NONE, \
-    GPIO_SLEW_NONE, \
-    GPIO_INIT_NONE, \
-    GPIO_PULL_NONE, \
-    GPIO_SCHMITT_NONE \
+#define SPI_INPUT_PIN(loc_) { \
+    .loc     = (loc_), \
+    .mode    = GPIO_MODE_IN, \
+    .init    = GPIO_INIT_NONE, \
+    .slew    = GPIO_SLEW_NONE, \
+    .schmitt = GPIO_SCHMITT_NONE, \
+    .pull    = GPIO_PULL_NONE, \
+    .drive   = GPIO_DRIVE_STRENGTH_NONE, \
+    .ie      = GPIO_INPUT_ENABLE, \
+    .od      = GPIO_OUTPUT_DISABLE, \
+    .func    = GPIO_FUNC_SPI \
 }
 #endif
