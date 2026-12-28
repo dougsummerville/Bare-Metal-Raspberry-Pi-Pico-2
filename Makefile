@@ -79,6 +79,21 @@ endif
 
 LINKSCRIPT=baremetal/$(EXECUTE_FROM).ld 
 
+define PRINT_SIZE
+	@echo
+	@echo Generated Program has the following segments:
+	@echo
+	@$(OBJSIZE) -Ax $(1) | awk --non-decimal-data ' \
+		$$1 == "section" { printf "%-24s %-12s %s\n", $$1, $$2, $$3; next } \
+		$$2 ~ /^0x/ { \
+			val = sprintf("%d", $$2) + 0; \
+			sz = (val > 1024) ? sprintf("%.2f KiB", val / 1024) : val; \
+			printf "%-24s %-12s %s\n", $$1, sz, $$3; \
+		} \
+		$$1 == ".available_heap_stack" { exit }'
+endef
+
+
 .PHONY:	clean usage 
 
 # -----------------------------------------------------------------------------
@@ -105,15 +120,9 @@ crt0.o startup.o: CFLAGS += -fno-lto -Wno-pedantic -DEXECUTE_FROM_$(EXECUTE_FROM
 
 %.elf: %.c $(OBJS) $(LIBS)
 	$(CC) $(CFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^
-	@echo
-	@echo Generated Program has the following segments: \n
-	@echo
-	-@$(OBJSIZE) -A	$@  | awk 'NR==2{print; next } NR>2 && NR<7 {$$3=sprintf("0x%08x",$$3); print}' | column -t
+	$(call PRINT_SIZE,$@)
 
 %.elf: %.cpp $(OBJS) $(LIBS)
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^
-	@echo
-	@echo Generated Program has the following segments: \n
-	@echo
-	-@$(OBJSIZE) -A	$@  | awk 'NR==2{print; next } NR>2 && NR<7 {$$3=sprintf("0x%08x",$$3); print}' | column -t
+	$(call PRINT_SIZE,$@)
 

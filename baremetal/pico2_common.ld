@@ -34,7 +34,7 @@ SECTIONS
     } > REGION_DATA_VMA AT > REGION_DATA_LMA
     _sidata = LOADADDR(.data);
 
-    .bss (NOLOAD) : {
+    .bss : {
         . = ALIGN(4);
         __bss_start__ = .;
         __bss = .;
@@ -49,5 +49,9 @@ SECTIONS
     _end = .;
     __end = .;
 
-    __stack = ORIGIN(RAM) + LENGTH(RAM);
+    .available_heap_stack : {
+	    __heap_start = .;
+	    . = ORIGIN(RAM) + LENGTH(RAM);
+	    __stack = .;
+    }
 }
