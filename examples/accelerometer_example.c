@@ -13,8 +13,11 @@ int (* _stdout_putchar)( char c) = usbcdc_putchar;
 
 int main()
 {
-	configure_spi0();
-	configure_usbcdc();
+	__disable_irq();
+	spi0_init();
+	usbcdc_init();
+	__enable_irq();
+
 
 	while(1)
 	{

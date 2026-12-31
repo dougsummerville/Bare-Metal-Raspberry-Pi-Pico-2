@@ -22,7 +22,8 @@
 
 /* Simple test program for SPI0 driver.  Reads a register from a SPI device 
  *
- * Build command: USE_NEWLIB=1 LIBS="usbcdc.o spi0.o gpio.o" make test_spi0.uf2
+ * Build command: 
+ * USE_NEWLIB=1 LIBS="usbcdc.o spi0.o gpio.o" make spi0_example.uf2
  */
 
 #include "usbcdc.h"
@@ -30,13 +31,13 @@
 #include "gpio.h"
 #include <stdio.h>
 #include <stdint.h>
-#include "interrupt.h"
+#include "system.h"
 
 #define REG_NUM 0x8F
 #define DUMMY_BYTE 0
 
-int (* _stdin_getchar)( char *c) = usbcdc_getchar;
-int (* _stdout_putchar)( char c) = usbcdc_putchar;
+int (* _stdin_getchar)( ) = usbcdc_console_getchar;
+int (* _stdout_putchar)( int c) = usbcdc_console_putchar;
 
 /* Motorola Mode can be specified using either the mode number, e.g.
  * .mode.num=SPI_MODE_3, or Phase/Polarity, as shown below
@@ -75,12 +76,12 @@ int main()
         /* empty polling loop */
     }
 
-    while(1)
+    while(1) /*async loop*/
     {
         puts("Hit any key to read register...\n\r");
 
         char c;
-        while( !usbcdc_getchar(&c) )
+        while( !usbcdc_try_getchar(&c) )
         {
             /*empty polling loop*/
         }
@@ -89,7 +90,7 @@ int main()
         spi0_write(DUMMY_BYTE);
 
         //first read is dummy read
-    uint8_t data;
+        uint8_t data;
         for( unsigned i=0; i<2; i++ )
         {
             while(!spi0_read(&data))

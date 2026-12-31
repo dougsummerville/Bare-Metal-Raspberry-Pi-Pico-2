@@ -39,7 +39,7 @@
 #include <rp2350/m33.h>
 #include <stdint.h>
 #include <assert.h>
-#include "interrupt.h"
+#include "system.h"
 
 /******* Start of Configurable Stuff***********/
 #ifdef GPIO_IRQ_CALLBACKS

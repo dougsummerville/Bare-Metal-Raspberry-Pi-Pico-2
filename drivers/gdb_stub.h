@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025-2027 Douglas H. Summerville, Binghamton University
+ * Copyright (c) 2027 Douglas H. Summerville, Binghamton University
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to
@@ -20,26 +20,19 @@
  * IN THE SOFTWARE.
  */
 
-/* Example program for C++ wrapper on GPIO pin driver. 
- * Outputs value of active-low switch on GPIO 1 to Pico2 on-board LED.
- *
- * Build Command: LIBS="gpio.o" make test_gpio_cxx.uf2
+/* GDB Stub interface
  */
 
-#include "gpio.hpp"
+#ifndef GDB_STUB_H
+#define GDB_STUB_H
 
-int main()
-{
-    gpio_init();
+#include <stdint.h>
 
-    constexpr Gpio ledpin = Gpio::output(25, false);
-    constexpr Gpio swpin  = Gpio::input(1, GPIO_PULL_UP);
+extern char (*gdb_getchar)( void );
+extern void (*gdb_putchar)( char );
 
-    ledpin.start();
-    swpin.start();
+#define gdb_breakpoint() __asm__ volatile ("bkpt #1")
 
-    while (true)
-    {
-        ledpin=swpin;
-    }
-}
+void gdb_stub_init(void);
+
+#endif /* GDB_STUB_H */

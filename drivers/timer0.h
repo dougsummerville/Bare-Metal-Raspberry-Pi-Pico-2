@@ -23,7 +23,7 @@
 #define TIMER0_H
 
 #include <stdint.h>
-#include "interrupt.h"
+#include "system.h"
 
 void timer0_init( void );
 

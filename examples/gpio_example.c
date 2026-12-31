@@ -20,53 +20,29 @@
  * IN THE SOFTWARE.
  */
 
-/* Simple test program for systick driver.
+/* Simple test program for Pico2 GPIO pin driver. Outputs value of active-low 
+ * switch on GPIO 1 to Pico2 on-board LED.
  *
- * Build Command: LIBS="systick.o pico2_led.o" make test_systick.uf2
- *
- * Counter based FSM turns on LED every 1000 ms
- * System time is use to turn it off every 1000 ms starting at 500 ms
- * Result is 1Hz flashing LED
+ * Build Command:
+ * LIBS="gpio.o" make gpio_example.uf2
  */
 
-#include "systick.h"
-#include "pico2_led.h"
-#include <stdint.h>
-#include "interrupt.h"
+#include "gpio.h"
 #include <stdbool.h>
 
-void main ( void )
+void main()
 {
-    __disable_irq();
-    systick_init(1000);
-    pico2_led_init();
-    __enable_irq();
+	gpio_init();
 
-    uint16_t cntr=0;
-    uint64_t next_turn_off_time=499999;
+	const gpio_t ledpin = GPIO_OUTPUT_PIN( 25, 1, GPIO_DRIVE_STRENGTH_2MA, GPIO_SLEW_LOW );
+	const gpio_t swpin = GPIO_INPUT_PIN( 1, GPIO_PULL_UP, GPIO_SCHMITT_DISABLE );
 
-    while(true)
-    {
-        while( !systick_take_tick() ) {
-            __wait_for_interrupt();
-        }
-        
-        //counter-based FSM (ms)
-        if( cntr==999 )
-        {
-            pico2_led_off();
-            cntr=0;
-        }
-        else
-        {
-            cntr++;
-        }
-        //time difference
-        if( systick_get_time_us() >= next_turn_off_time )
-        {
-            next_turn_off_time += 1000000;
-            pico2_led_on();
-        }
-    }
+	gpio_start( &ledpin );
+	gpio_start( &swpin );
+
+	while(1)
+	{
+		gpio_write(&ledpin, gpio_read(&swpin));
+	}
 
 }

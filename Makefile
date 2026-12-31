@@ -42,28 +42,28 @@ CXX = arm-none-eabi-c++
 OBJSIZE = arm-none-eabi-size
 ELF2UF2 = tools/elf2uf2.py
 INCLUDES = -Idrivers -Ibaremetal/include -Ilib -Iinclude
-VPATH = src:drivers:baremetal:lib
+VPATH = examples:src:drivers:baremetal:lib
 LDFLAGS += -Wl,--no-warn-rwx-segments
 CFLAGS += -ffreestanding -mcpu=cortex-m33 \
-	 -std=c11 -pedantic -Wall -nostartfiles\
+	 -std=c11 -pedantic -Wall \
 	 $(INCLUDES) $(OPT_FLAGS)
 
 CXXFLAGS += -ffreestanding -mcpu=cortex-m33 \
-	 -std=c++11 -pedantic -Wall -nostartfiles\
+	 -std=c++11 -pedantic -Wall \
 	 $(INCLUDES) $(OPT_FLAGS)
 
 ifeq ($(USE_LTO),1)
-    CFLAGS += -flto -fdata-sections -ffunction-sections 
-    CXXFLAGS += -flto -fdata-sections -ffunction-sections 
+    CFLAGS += -flto -fdata-sections -ffunction-sections
+    CXXFLAGS += -flto -fdata-sections -ffunction-sections
     LDFLAGS += -Xlinker -gc-sections
 endif
 
 OBJS = startup.o crt0.o
 
-#floating point- LDFLAGS cn be comment out if not using printf
+# floating point - LDFLAGS can be commented out if not using printf
 ifeq ($(USE_FPU),1)
-    CFLAGS += -DUSE_FPU=1 -mfloat-abi=hard -mfpu=fpv5-sp-d16 
-    CXXFLAGS += -DUSE_FPU=1 -mfloat-abi=hard -mfpu=fpv5-sp-d16 
+    CFLAGS += -DUSE_FPU=1 -mfloat-abi=hard -mfpu=fpv5-sp-d16
+    CXXFLAGS += -DUSE_FPU=1 -mfloat-abi=hard -mfpu=fpv5-sp-d16
     LDFLAGS += -Wl,-u,_printf_float
 else
     CFLAGS += -mfloat-abi=soft
@@ -71,28 +71,15 @@ else
 endif
 
 ifeq ($(USE_NEWLIB),1)
-    CFLAGS += -DUSE_NEWLIB
+    CFLAGS   += -DUSE_NEWLIB
     CXXFLAGS += -DUSE_NEWLIB
-    LDFLAGS  += -specs=nano.specs
+    LDFLAGS  += -nostartfiles -specs=nano.specs
     OBJS     += newlib_stubs.o
+else
+    LDFLAGS  += -nostdlib
 endif
 
 LINKSCRIPT=baremetal/$(EXECUTE_FROM).ld 
-
-define PRINT_SIZE
-	@echo
-	@echo Generated Program has the following segments:
-	@echo
-	@$(OBJSIZE) -Ax $(1) | awk --non-decimal-data ' \
-		$$1 == "section" { printf "%-24s %-12s %s\n", $$1, $$2, $$3; next } \
-		$$2 ~ /^0x/ { \
-			val = sprintf("%d", $$2) + 0; \
-			sz = (val > 1024) ? sprintf("%.2f KiB", val / 1024) : val; \
-			printf "%-24s %-12s %s\n", $$1, sz, $$3; \
-		} \
-		$$1 == ".available_heap_stack" { exit }'
-endef
-
 
 .PHONY:	clean usage 
 
@@ -115,14 +102,14 @@ crt0.o startup.o: CFLAGS += -fno-lto -Wno-pedantic -DEXECUTE_FROM_$(EXECUTE_FROM
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -Wno-unused-function -c $< -o $@
 
+.PRECIOUS: %.elf
+
 %.uf2: %.elf
 	$(ELF2UF2) -v $<
 
-%.elf: %.c $(OBJS) $(LIBS)
-	$(CC) $(CFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^
-	$(call PRINT_SIZE,$@)
+%.elf: %.c $(OBJS) $(LIBS) 
+	$(CC) $(CFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^ $(LDLIBS)
 
-%.elf: %.cpp $(OBJS) $(LIBS)
-	$(CXX) $(CXXFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^
-	$(call PRINT_SIZE,$@)
+%.elf: %.cpp $(OBJS) $(LIBS) 
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) -T $(LINKSCRIPT) -o $@ $^ $(LDLIBS)
 

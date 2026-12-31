@@ -32,7 +32,7 @@
 #include <rp2350/ticks.h>
 #include <stdbool.h>
 #include <stdint.h>
-#include "interrupt.h"
+#include "system.h"
 
 /******* Start of Configurable Stuff***********/
 /******* End of Configurable Stuff***********/

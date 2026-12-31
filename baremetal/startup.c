@@ -24,18 +24,19 @@
 #include <rp2350/resets.h>
 #include <stdint.h>
 #include <rp2350/m33.h>
+#include "system.h"
 
-static void DEFAULT_Handler();
-void (* const vector_table[])();
+static void DEFAULT_Handler( void );
+void (* const vector_table[])( void );
 extern uint32_t __stack;
 extern uint32_t _sitext, _stext, _etext;
 extern uint32_t _sidata, _sdata, _edata;
 extern void crt0( void );
 
 #define INITIAL_RESETS \
-	(~(RESETS_RESET_PADS_QSPI_MASK | RESETS_RESET_IO_QSPI_MASK))
+    (~(RESETS_RESET_PADS_QSPI_MASK | RESETS_RESET_IO_QSPI_MASK))
 
-static void __attribute__ ((section(".init"))) system_entry_point()
+static void __attribute__ ((section(".init"))) system_entry_point( void )
 {
     RESETS_RESET=INITIAL_RESETS;
 #ifdef EXECUTE_FROM_ram
@@ -45,12 +46,11 @@ static void __attribute__ ((section(".init"))) system_entry_point()
         *to++=*from++;
     M33_VTOR = (uint32_t) vector_table;
 #endif
-    crt0();
+    crt0( );
 }
 
-
 #ifdef EXECUTE_FROM_ram
-void (*__init_vectors__[])() __attribute__ ((section(".init_vector"))) =  
+void (*__init_vectors__[])( void ) __attribute__ ((section(".init_vector"))) =  
 {
     (void (*)( void))&__stack, 
     &system_entry_point,
@@ -59,87 +59,106 @@ void (*__init_vectors__[])() __attribute__ ((section(".init_vector"))) =
 };
 #endif
 
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) NMI_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SYSTICK_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SVC_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) HARDFAULT_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PENDSV_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER0_IRQ_0_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER0_IRQ_1_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER0_IRQ_2_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER0_IRQ_3_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER1_IRQ_0_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER1_IRQ_1_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER1_IRQ_2_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER1_IRQ_3_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PWM_IRQ_WRAP_0_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PWM_IRQ_WRAP_1_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) DMA_IRQ_0_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) DMA_IRQ_1_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) DMA_IRQ_2_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) DMA_IRQ_3_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) USBCTRL_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO0_IRQ_0_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO0_IRQ_1_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO1_IRQ_0_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO1_IRQ_1_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO2_IRQ_0_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO2_IRQ_1_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) IO_IRQ_BANK0_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) IO_IRQ_BANK0_NS_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) IO_IRQ_QSPI_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) IO_IRQ_QSPI_NS_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SIO_IRQ_FIFO_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SIO_IRQ_BELL_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SIO_IRQ_FIFO_NS_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SIO_IRQ_BELL_NS_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SIO_IRQ_MTIMECMP_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) CLOCKS_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPI0_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPI1_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) UART0_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) UART1_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) ADC_IRQ_FIFO_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) I2C0_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) I2C1_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) OTP_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) TRNG_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PROC0_IRQ_CTI_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PROC1_IRQ_CTI_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PLL_SYS_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) PLL_USB_IRQ_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) POWMAN_IRQ_POW_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) POWMAN_IRQ_TIMER_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_0_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_1_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_2_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_3_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_4_Handler();
-void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_5_Handler();
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) NMI_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SYSTICK_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) MEMMANAGE_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) BUSFAULT_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) USAGEFAULT_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SVC_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) DEBUGMONITOR_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) HARDFAULT_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PENDSV_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER0_IRQ_0_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER0_IRQ_1_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER0_IRQ_2_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER0_IRQ_3_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER1_IRQ_0_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER1_IRQ_1_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER1_IRQ_2_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) TIMER1_IRQ_3_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PWM_IRQ_WRAP_0_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PWM_IRQ_WRAP_1_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) DMA_IRQ_0_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) DMA_IRQ_1_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) DMA_IRQ_2_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) DMA_IRQ_3_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) USBCTRL_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO0_IRQ_0_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO0_IRQ_1_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO1_IRQ_0_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO1_IRQ_1_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO2_IRQ_0_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PIO2_IRQ_1_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) IO_IRQ_BANK0_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) IO_IRQ_BANK0_NS_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) IO_IRQ_QSPI_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) IO_IRQ_QSPI_NS_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SIO_IRQ_FIFO_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SIO_IRQ_BELL_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SIO_IRQ_FIFO_NS_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SIO_IRQ_BELL_NS_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SIO_IRQ_MTIMECMP_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) CLOCKS_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPI0_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPI1_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) UART0_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) UART1_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) ADC_IRQ_FIFO_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) I2C0_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) I2C1_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) OTP_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) TRNG_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PROC0_IRQ_CTI_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PROC1_IRQ_CTI_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PLL_SYS_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) PLL_USB_IRQ_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) POWMAN_IRQ_POW_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) POWMAN_IRQ_TIMER_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_0_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_1_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_2_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_3_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_4_Handler( void );
+void __attribute__ ((weak, alias("DEFAULT_Handler"))) SPARE_IRQ_5_Handler( void );
 
-static void DEFAULT_Handler() 
+static void DEFAULT_Handler( void ) 
 {
-    RESETS_RESET = 0x1FFFFFFF;
-    while(1)
-        __asm__("WFI");
+#ifdef DEBUG
+    __BKPT(0);
+    while(1){
+    /* empty polling loop */
+    }
+#else
+    mcu_reset();
+#endif
 }
 
-#define RESERVED ((void (*)())0x44565352) //ASCII RSVD
-void (* const vector_table[])() __attribute__ ((used,section(".vector_table"))) =  
+noreturn void mcu_reset()
 {
-    (void (*)() )&__stack, // Initial stack pointer
+    __disable_irq();
+    M33_AIRCR = (0x05FA0000u | M33_AIRCR_SYSRESETREQ_MASK);
+    while(1){
+        /* empty loop */
+    }
+}
+
+
+#define RESERVED ((void (*)( void ))0x44565352) //ASCII RSVD
+void (* const vector_table[])( void ) __attribute__ ((used,section(".vector_table"))) =  
+{
+    (void (*)( void ) )&__stack, // Initial stack pointer
     &system_entry_point,// Reset handler
     NMI_Handler, //NMI
     HARDFAULT_Handler, //HardFault
-    RESERVED,
-    RESERVED,
-    RESERVED,
+    MEMMANAGE_Handler, //MPU Access Violation
+    BUSFAULT_Handler, //Bus errors
+    USAGEFAULT_Handler, //undefined insn, div 0, stack ovf
     RESERVED,
     RESERVED,
     RESERVED,
     RESERVED,
     SVC_Handler, //SVC
-    RESERVED,
+    DEBUGMONITOR_Handler, //debug events
     RESERVED,
     PENDSV_Handler, //PendSV
     SYSTICK_Handler, //SysTick

@@ -25,28 +25,29 @@
  *
  * Build Commands (choose with or withour FPU): 
  *
- * USE_FPU=1 USE_NEWLIB=1 LIBS="usbcdc.o systick.o" make test_float.uf2
- * USE_FPU=0 USE_NEWLIB=1 LIBS="usbcdc.o systick.o" make test_float.uf2
+ * USE_FPU=1 USE_NEWLIB=1 LIBS="usbcdc.o systick.o" make float_example.uf2
+ * USE_FPU=0 USE_NEWLIB=1 LIBS="usbcdc.o systick.o" make float_example.uf2
  */
 
+#include "system.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include "usbcdc.h"
 #include "systick.h"
 #include <math.h>
 
-int (* _stdin_getchar)( char *c) = usbcdc_getchar;
-int (* _stdout_putchar)( char c) = usbcdc_putchar;
+int (* _stdin_getchar)( ) = usbcdc_console_getchar;
+int (* _stdout_putchar)( int c) = usbcdc_console_putchar;
 
 #define NUM_ITERATIONS_PER_ESTIMATE 1000000ul
 
 void main()
 {
 
-    __asm__ volatile ("cpsid i");
+    __disable_irq();
     systick_init( 1);
     usbcdc_init();
-    __asm__ volatile ("cpsie i");
+    __enable_irq();
 
     while(1)
     {

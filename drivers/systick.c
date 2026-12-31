@@ -35,7 +35,7 @@
 #include <rp2350/m33.h>
 #include <rp2350/ticks.h>
 #include <assert.h>
-#include "interrupt.h"
+#include "system.h"
 
 /******* Start of Configurable Stuff***********/
 #ifndef SYSTICK_IRQ_PRIORITY

@@ -20,30 +20,45 @@
  * IN THE SOFTWARE.
  */
 
-/* Example program showing how to use C Pico2 LED driver from C++ 
- * 
+/* Simple test program for timer0 driver.
  *
- * Build Command: LIBS="pico2_led.o" make test_pico2_led_cxx.uf2
+ * Pico2 LED should flash 5x at 1 Hz then flash forever at 2 Hz
+ *
+ * Build Command:
+ * LIBS="timer0.o pico2_led.o" make timer0_example.uf2
  */
 
-#include <cstdint>
+#include "pico2_led.h"
+#include "timer0.h"
+#include "system.h"
+#include <stdint.h>
 
-extern "C" {
-    #include <pico2_led.h>
-}
+static void callback( void );
 
-constexpr uint32_t DELAY = 0x00400000;
-
-void main()
+void main ( void )
 {
-    pico2_led_init();
+	__disable_irq();
+	pico2_led_init();
+	timer0_init();
+	__enable_irq();
 
-    while (true) {
-        for (volatile uint32_t i = 0; i < DELAY; ++i) 
-        {
-            /* empty loop */
-        }
-        pico2_led_toggle();
-    }
+	pico2_led_on();
+
+	for( unsigned i=0; i<10; i++ )
+	{
+		timer0_delay_us( 500000);
+		pico2_led_toggle();
+	}
+
+	timer0_set_alarm(0, 250000, callback, 15); 
+
+	while(1){
+		/* empty main loop */
+	}
 }
 
+static void callback( void )
+{
+	pico2_led_toggle();
+	timer0_set_alarm(0, 250000, callback, 15); 
+}

@@ -20,28 +20,27 @@
  * IN THE SOFTWARE.
  */
 
-/* Simple test program for Pico2 GPIO pin driver. Outputs value of active-low 
- * switch on GPIO 1 to Pico2 on-board LED.
+/* Example program for C++ wrapper on GPIO pin driver. 
+ * Outputs value of active-low switch on GPIO 1 to Pico2 on-board LED.
  *
- * Build Command: LIBS="gpio.o" make test_gpio.uf2
+ * Build Command:
+ * LIBS="gpio.o" make gpio_cxx_example.uf2
  */
 
-#include "gpio.h"
-#include <stdbool.h>
+#include "gpio.hpp"
 
-void main()
+int main()
 {
-	gpio_init();
+    gpio_init();
 
-	const gpio_t ledpin = GPIO_OUTPUT_PIN( 25, 1, GPIO_DRIVE_STRENGTH_2MA, GPIO_SLEW_LOW );
-	const gpio_t swpin = GPIO_INPUT_PIN( 1, GPIO_PULL_UP, GPIO_SCHMITT_DISABLE );
+    constexpr Gpio ledpin = Gpio::output(25, false);
+    constexpr Gpio swpin  = Gpio::input(1, GPIO_PULL_UP);
 
-	gpio_start( &ledpin );
-	gpio_start( &swpin );
+    ledpin.start();
+    swpin.start();
 
-	while(1)
-	{
-		gpio_write(&ledpin, gpio_read(&swpin));
-	}
-
+    while (true)
+    {
+        ledpin=swpin;
+    }
 }

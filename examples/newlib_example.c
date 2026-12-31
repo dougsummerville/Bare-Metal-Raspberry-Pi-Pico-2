@@ -22,19 +22,20 @@
 
 /*Example program to demonstrate Newlib Nano Functionality
  *
- * Build with USE_NEWLIB=1 LIBS="usbcdc.o timer0.o" make test_newlib.uf2
+ * Build Command:
+ * USE_NEWLIB=1 LIBS="usbcdc.o timer0.o" make newlib_example.uf2
  *
  */
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <assert.h>
-#include "interrupt.h"
+#include "system.h"
 #include "timer0.h"
 #include "usbcdc.h"
 
-int (* _stdin_getchar)( char *c) = usbcdc_getchar;
-int (* _stdout_putchar)( char c) = usbcdc_putchar;
+int (* _stdin_getchar)( ) = usbcdc_console_getchar;
+int (* _stdout_putchar)( int c) = usbcdc_console_putchar;
 
 unsigned debug1;
 unsigned debug2;

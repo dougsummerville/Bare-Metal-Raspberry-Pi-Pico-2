@@ -23,9 +23,11 @@
 /*
  * Demonstration of polling based ADC driver for RP2350.  
  * 
- * Build command: USE_NEWLIB=1 LIBS="timer0.o usbcdc.o gpio.o adc.o" make test_adc.uf2
+ * Build command: 
+ * USE_NEWLIB=1 LIBS="timer0.o usbcdc.o gpio.o adc.o" make adc_example.uf2
  */
 
+#include "system.h"
 #include "adc.h"
 #include <stdio.h>
 #include <stdbool.h>
@@ -40,13 +42,13 @@ void main()
 {
     
 	const gpio_t adc_pin = GPIO_ANALOG_PIN( 26 );
-    __asm__ volatile ("cpsid i");
+    __disable_irq();
     usbcdc_init();
     gpio_init();
     gpio_start(&adc_pin);
     adc_init();
     timer0_init();
-    __asm__ volatile ("cpsie i");
+    __enable_irq();
 
     while(!usbcdc_is_dtr_active() )
     {

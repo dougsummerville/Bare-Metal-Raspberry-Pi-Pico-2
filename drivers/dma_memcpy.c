@@ -31,12 +31,12 @@
 #include <rp2350/resets.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include "interrupt.h"
+#include "system.h"
 
 /******* Start of Configurable Stuff***********/
 /******* End of Configurable Stuff***********/
 
-static bool dma_memcpy( void *dest, const void *src, uint32_t n, uint8_t size);
+static bool dma_memcpy( void volatile *dest, const void *src, uint32_t n, uint8_t size);
 
 void dma_memcpy_init( void )
 {
@@ -45,22 +45,22 @@ void dma_memcpy_init( void )
         continue;
 }
 
-bool dma_memcpy8( uint8_t *dest, const uint8_t *src, uint32_t n)
+bool dma_memcpy8( uint8_t volatile *dest, const uint8_t *src, uint32_t n)
 {
     return dma_memcpy(dest,src,n,0);
 }
 
-bool dma_memcpy16( uint16_t *dest, const uint16_t *src, uint32_t n)
+bool dma_memcpy16( uint16_t volatile *dest, const uint16_t *src, uint32_t n)
 {
     return dma_memcpy(dest,src,n,1);
 }
 
-bool dma_memcpy32( uint32_t *dest, const uint32_t *src, uint32_t n)
+bool dma_memcpy32( uint32_t volatile *dest, const uint32_t *src, uint32_t n)
 {
     return dma_memcpy(dest,src,n,2);
 }
 
-static bool dma_memcpy( void *dest, const void *src, uint32_t n, uint8_t size)
+static bool dma_memcpy( void volatile *dest, const void *src, uint32_t n, uint8_t size)
 {
     bool retval=false;
     if( dma_memcpy_complete() ) //issues a dmb
@@ -89,7 +89,7 @@ static bool dma_memcpy( void *dest, const void *src, uint32_t n, uint8_t size)
             |DMA_CH0_CTRL_TRIG_HIGH_PRIORITY(0)
             |DMA_CH0_CTRL_TRIG_EN(1);
 
-	retval=true;
+        retval=true;
     }
     return retval;
 }
@@ -99,8 +99,13 @@ bool dma_memcpy_complete()
     bool retval=false;
     if( !( DMA_CH0_CTRL_TRIG & DMA_CH0_CTRL_TRIG_BUSY_MASK) )
     {
-        __dmb();
         retval=true;
+        /* DMB not necessary on CM33.  Pipeline is strictly in order,
+         * no speculative loads, branch prediction is fetch only. A
+         * subsequent access to RX buffer cannot move before ready
+         * of busy mask.  Because there is no DSB, it is critical that
+         * rx buf be marked volatile so compiler does not reorder 
+         */ 
     }
     return retval;
 }

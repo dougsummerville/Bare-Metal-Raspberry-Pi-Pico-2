@@ -26,9 +26,9 @@
 #include <stdbool.h>
 
 void dma_memcpy_init();
-bool dma_memcpy8(  uint8_t  *dest, const uint8_t  *src, uint32_t n);
-bool dma_memcpy16( uint16_t *dest, const uint16_t *src, uint32_t n);
-bool dma_memcpy32( uint32_t *dest, const uint32_t *src, uint32_t n);
+bool dma_memcpy8(  uint8_t volatile *dest, const uint8_t  *src, uint32_t n);
+bool dma_memcpy16( uint16_t volatile *dest, const uint16_t *src, uint32_t n);
+bool dma_memcpy32( uint32_t volatile *dest, const uint32_t *src, uint32_t n);
 bool dma_memcpy_complete();
 
 #endif

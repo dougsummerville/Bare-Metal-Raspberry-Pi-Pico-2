@@ -26,10 +26,12 @@
  * Note that this header intentionally does not include rp2350/m33.h in order
  * to not bring it into code that should not have access.
  */
-#ifndef INTERRUPT_H
-#define INTERRUPT_H
+#ifndef SYSTEM_H
+#define SYSTEM_H
 
 #include <stdint.h>
+#include <assert.h>
+#include <stdnoreturn.h>
 
 
 #define __disable_irq( void )  __asm__ volatile ("CPSID I")
@@ -38,10 +40,11 @@
 #define __wait_for_interrupt( void ) __asm__ volatile ("wfi")
 #define __set_psp(p) __asm__ volatile ("MSR PSP, %0" : : "r"(p) )
 #define __set_control(p) __asm__ volatile ("MSR CONTROL, %0" : : "r"(p) )
-#define __dsb() __asm__ volatile ("DSB")
-#define __dmb() __asm__ volatile ("DMB")
-#define __isb() __asm__ volatile ("ISB")
+#define __data_synchronization_barrier() __asm__ volatile ("DSB")
+#define __data_memory_barrier() __asm__ volatile ("DMB")
+#define __instruction_synchronization_barrier() __asm__ volatile ("ISB")
 
+noreturn void mcu_reset( void );
 static uint32_t __get_control( void );
 static uint32_t __get_psp( void );
 static uint32_t __get_primask( void );
@@ -69,10 +72,12 @@ __attribute__((unused)) static uint32_t __get_primask( void )
     return retval;
 }
 
-__attribute__((unused)) static void __set_irq_priority( uint8_t irq_num, uint8_t priority_4b)
+__attribute__((unused)) static void __set_irq_priority( uint8_t irq_num, uint8_t priority_3b)
 {
+    assert(priority_3b < 16);
+    assert(irq_num < 51);
     volatile uint32_t * const priority_array=(volatile uint32_t * )0xe000e400;
-    priority_array[irq_num]=(priority_4b<<4);
+    priority_array[irq_num]=(priority_3b<<4);
 }
 
 #endif

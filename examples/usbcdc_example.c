@@ -22,12 +22,13 @@
 
 /*Example program for the USB CDC Driver
  *
- * Build with LIBS="pico2_led.o usbcdc.o" make test_usbcdc.uf2
+ * Build Command:
+ * LIBS="pico2_led.o usbcdc.o" make usbcdc_example.uf2
  *
  */
 
 #include "usbcdc.h"
-#include "interrupt.h"
+#include "system.h"
 #include "pico2_led.h"
 
 int main()
@@ -52,6 +53,7 @@ int main()
     {
         /* empty polling loop */
     }
+    pico2_led_on();
 
     //Even at this point, terminals are configuring and can flush data.  A 
     //delay helps

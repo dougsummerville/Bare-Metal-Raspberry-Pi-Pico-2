@@ -22,23 +22,46 @@
 
 /* Simple test program for Pico2 LED driver.
  *
- * Build Command: LIBS="pico2_led.o" make test_pico2_led.uf2
+ * Build Command:
+ * LIBS="pico2_led.o gdb_stub.o usbcdc.o" make gdb_stub_example.uf2
  *
  * LED flashed with volatile delay loop so no other drivers are needed
  */
 
-#include <pico2_led.h>
+#include "pico2_led.h"
+#include "system.h"
+#include "gdb_stub.h"
+#include "usbcdc.h"
 
-#define DELAY 0x00400000
+char (*gdb_stub_getchar)( void )=usbcdc_getchar;
+void (*gdb_stub_putchar)( char )=usbcdc_putchar;
 
-int main ( void )
+#define DELAY 0x00000400
+
+void main ( void )
 {
+
+	__disable_irq();
 	pico2_led_init();
+	usbcdc_init();
+	gdb_stub_init();
+	__enable_irq();
+
 	volatile unsigned i;
 
-	while(1){
-		for( i=0; i<DELAY; i++);
-		pico2_led_toggle();
+	while(!usbcdc_is_enumerated()){
+		/*empty polling loop*/
 	}
-	return(0);
+	for( i=0; i<DELAY; i++);
+
+	gdb_breakpoint();
+
+	while(1){
+		pico2_led_toggle();
+		pico2_led_toggle();
+		pico2_led_toggle();
+		pico2_led_toggle();
+		pico2_led_toggle();
+		for( i=0; i<DELAY; i++);
+	}
 }

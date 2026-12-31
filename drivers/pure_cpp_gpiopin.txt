@@ -1,0 +1,207 @@
+#pragma once
+
+#include <cstdint>
+
+extern "C" {
+    #include <rp2350/resets.h>
+    #include <rp2350/sio.h>
+    #include <rp2350/io_bank0.h>
+    #include <rp2350/pads_bank0.h>
+}
+
+class GpioPin {
+public:
+    enum class Mode : uint8_t { In, Out, InOut, OpenDrain };
+    enum class Drive : uint8_t { _2mA = 0, _4mA = 1, _8mA = 2, _12mA = 3 };
+    enum class Pull : uint8_t { None, Down, Up };
+    enum class Schmitt : bool { Disable = false, Enable = true };
+    enum class Slew : bool { Low = false, High = true };
+
+    // Call once before using any GPIO pins
+    static void subsystem_init() {
+        constexpr uint32_t resets = RESETS_RESET_IO_BANK0_MASK | RESETS_RESET_PADS_BANK0_MASK;
+        RESETS_RESET_CLR = resets;
+        while ((RESETS_RESET_DONE & resets) != resets) {
+            // Wait for peripherals to exit reset
+        }
+    }
+
+    // --- Factory Methods for All 4 Pin Types ---
+
+    static constexpr GpioPin input(uint8_t pin,
+                                   Pull pull = Pull::None,
+                                   Schmitt schmitt = Schmitt::Disable) {
+        return GpioPin(pin, Mode::In, Drive::_2mA, Slew::Low, false, pull, schmitt);
+    }
+
+    static constexpr GpioPin output(uint8_t pin,
+                                    bool init = false,
+                                    Drive drive = Drive::_2mA,
+                                    Slew slew = Slew::Low) {
+        return GpioPin(pin, Mode::Out, drive, slew, init, Pull::None, Schmitt::Disable);
+    }
+
+    static constexpr GpioPin inout(uint8_t pin,
+                                   Pull pull = Pull::None,
+                                   Schmitt schmitt = Schmitt::Disable,
+                                   bool init = false,
+                                   Drive drive = Drive::_2mA,
+                                   Slew slew = Slew::Low) {
+        return GpioPin(pin, Mode::InOut, drive, slew, init, pull, schmitt);
+    }
+
+    static constexpr GpioPin open_drain(uint8_t pin,
+                                        Drive drive = Drive::_2mA,
+                                        Slew slew = Slew::Low) {
+        return GpioPin(pin, Mode::OpenDrain, drive, slew, false, Pull::None, Schmitt::Disable);
+    }
+
+    // --- Pin Operations ---
+
+    void start() const {
+        const uint32_t mask = 1u << pin_;
+        uint32_t pad_val = 0;
+
+        switch (mode_) {
+            case Mode::Out:
+                pad_val = PADS_BANK0_GPIO0_DRIVE(static_cast<uint32_t>(drive_))
+                        | PADS_BANK0_GPIO0_SLEWFAST(static_cast<uint32_t>(slew_));
+                if (init_) SIO_GPIO_OUT_SET = mask;
+                else       SIO_GPIO_OUT_CLR = mask;
+                SIO_GPIO_OE_SET = mask;
+                break;
+
+            case Mode::InOut:
+                pad_val = PADS_BANK0_GPIO0_IE(1)
+                        | PADS_BANK0_GPIO0_DRIVE(static_cast<uint32_t>(drive_))
+                        | PADS_BANK0_GPIO0_SLEWFAST(static_cast<uint32_t>(slew_))
+                        | PADS_BANK0_GPIO0_PUE(pull_ == Pull::Up ? 1 : 0)
+                        | PADS_BANK0_GPIO0_PDE(pull_ == Pull::Down ? 1 : 0)
+                        | PADS_BANK0_GPIO0_SCHMITT(static_cast<uint32_t>(schmitt_));
+                if (init_) SIO_GPIO_OUT_SET = mask;
+                else       SIO_GPIO_OUT_CLR = mask;
+                break;
+
+            case Mode::OpenDrain:
+                pad_val = PADS_BANK0_GPIO0_DRIVE(static_cast<uint32_t>(drive_))
+                        | PADS_BANK0_GPIO0_SLEWFAST(static_cast<uint32_t>(slew_));
+                SIO_GPIO_OUT_CLR = mask;
+                break;
+
+            case Mode::In:
+            default:
+                pad_val = PADS_BANK0_GPIO0_OD(1)
+                        | PADS_BANK0_GPIO0_IE(1)
+                        | PADS_BANK0_GPIO0_PUE(pull_ == Pull::Up ? 1 : 0)
+                        | PADS_BANK0_GPIO0_PDE(pull_ == Pull::Down ? 1 : 0)
+                        | PADS_BANK0_GPIO0_SCHMITT(static_cast<uint32_t>(schmitt_));
+                break;
+        }
+
+        pad_config_regs()[pin_] = pad_val;
+        gpio_regs()[pin_].ctrl = IO_BANK0_GPIO0_CTRL_FUNCSEL(5);
+    }
+
+    void set() const {
+        const uint32_t mask = 1u << pin_;
+        if (mode_ == Mode::Out || mode_ == Mode::InOut) {
+            SIO_GPIO_OUT_SET = mask;
+        } else if (mode_ == Mode::OpenDrain) {
+            SIO_GPIO_OE_CLR = mask;
+        }
+    }
+
+    void clear() const {
+        const uint32_t mask = 1u << pin_;
+        if (mode_ == Mode::Out || mode_ == Mode::InOut) {
+            SIO_GPIO_OUT_CLR = mask;
+        } else if (mode_ == Mode::OpenDrain) {
+            SIO_GPIO_OE_SET = mask;
+        }
+    }
+
+    void toggle() const {
+        const uint32_t mask = 1u << pin_;
+        if (mode_ == Mode::Out || mode_ == Mode::InOut) {
+            SIO_GPIO_OUT_XOR = mask;
+        } else if (mode_ == Mode::OpenDrain) {
+            SIO_GPIO_OE_XOR = mask;
+        }
+    }
+
+    void write(bool value) const {
+        value ? set() : clear();
+    }
+
+    bool read() const {
+        const uint32_t mask = 1u << pin_;
+        if (mode_ == Mode::Out) {
+            return (gpio_regs()[pin_].status & IO_BANK0_GPIO0_STATUS_OUTTOPAD_MASK) != 0;
+        } else if (mode_ == Mode::OpenDrain) {
+            return (SIO_GPIO_OE & mask) == 0;
+        } else {
+            return (SIO_GPIO_IN & mask) != 0;
+        }
+    }
+
+    void output_enable() const {
+        if (mode_ == Mode::InOut || mode_ == Mode::OpenDrain) {
+            SIO_GPIO_OE_SET = (1u << pin_);
+        }
+    }
+
+    void output_disable() const {
+        if (mode_ == Mode::InOut || mode_ == Mode::OpenDrain) {
+            SIO_GPIO_OE_CLR = (1u << pin_);
+        }
+    }
+
+    // Optional convenience operators
+    operator bool() const { return read(); }
+    const GpioPin& operator=(bool value) const {
+        write(value);
+        return *this;
+    }
+
+private:
+    constexpr GpioPin(uint8_t pin, Mode mode, Drive drive, Slew slew,
+                      bool init, Pull pull, Schmitt schmitt)
+        : pin_(pin), mode_(mode), drive_(drive), slew_(slew),
+          init_(init), pull_(pull), schmitt_(schmitt) {}
+
+    struct Regs { uint32_t status, ctrl; };
+    static volatile Regs* gpio_regs() {
+        return reinterpret_cast<volatile Regs*>(&IO_BANK0_GPIO0_STATUS);
+    }
+    static volatile uint32_t* pad_config_regs() {
+        return &PADS_BANK0_GPIO0;
+    }
+
+    uint8_t pin_;
+    Mode mode_;
+    Drive drive_;
+    Slew slew_;
+    bool init_;
+    Pull pull_;
+    Schmitt schmitt_;
+};
+
+#include "gpiopin.hpp"
+
+int main() {
+    GpioPin::subsystem_init();
+
+    constexpr auto ledpin = GpioPin::output(25, true);
+    constexpr auto swpin  = GpioPin::input(1, GpioPin::Pull::Up);
+    constexpr auto iopin  = GpioPin::inout(4, GpioPin::Pull::Up);
+    constexpr auto odpin  = GpioPin::open_drain(5);
+
+    ledpin.start();
+    swpin.start();
+    iopin.start();
+    odpin.start();
+
+    while (true) {
+        ledpin = swpin;
+    }
+}

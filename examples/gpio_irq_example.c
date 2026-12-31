@@ -26,12 +26,12 @@
  * Demonstrates single and shared callbacks
  *
  * Build Command: 
- *     CFLAGS=-DGPIO_IRQ_CALLBACKS=2 LIBS="gpio.o" make clean test_gpio_irq.uf2
+ * CFLAGS=-DGPIO_IRQ_CALLBACKS=2 LIBS="gpio.o" make clean gpio_irq_example.uf2
  */
 
 #include "gpio.h"
 #include <stdbool.h>
-#include "interrupt.h"
+#include "system.h"
 
 static volatile bool sw_flag=false;
 

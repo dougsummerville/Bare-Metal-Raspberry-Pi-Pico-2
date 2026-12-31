@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025-2026 Douglas H. Summerville, Binghamton University
+ * Copyright (c) 2025-2027 Douglas H. Summerville, Binghamton University
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to
@@ -20,64 +20,54 @@
  * IN THE SOFTWARE.
  */
 
-/* Simple example program for Watchdog timer driver 
+/* Simple test program for systick driver.
  *
- * Build with LIBS="systick.o watchdog.o pico2_led.o" make test_watchdog.uf2
+ * Build Command:
+ * LIBS="systick.o pico2_led.o" make systick_example.uf2
  *
- * Note that we don't normally force a watchdog reset, but this example
- * is to verify that WD works */
+ * Counter based FSM turns on LED every 1000 ms
+ * System time is use to turn it off every 1000 ms starting at 500 ms
+ * Result is 1Hz flashing LED
+ */
 
-#include "watchdog.h"
 #include "systick.h"
 #include "pico2_led.h"
-#include "interrupt.h"
 #include <stdint.h>
+#include "system.h"
+#include <stdbool.h>
 
-void task_blocking_led_flash( void );
-
-int main ( void )
+void main ( void )
 {
     __disable_irq();
     systick_init(1000);
     pico2_led_init();
-    watchdog_init(1010);
     __enable_irq();
 
-    watchdog_enable();
-    pico2_led_on();
+    uint16_t cntr=0;
+    uint64_t next_turn_off_time=499999;
 
-    while(1)
+    while(true)
     {
-        while( !systick_take_tick() )
-        {
+        while( !systick_take_tick() ) {
             __wait_for_interrupt();
         }
-
-        task_blocking_led_flash();
-
-        watchdog_feed();
+        
+        //counter-based FSM (ms)
+        if( cntr==999 )
+        {
+            pico2_led_off();
+            cntr=0;
+        }
+        else
+        {
+            cntr++;
+        }
+        //time difference
+        if( systick_get_time_us() >= next_turn_off_time )
+        {
+            next_turn_off_time += 1000000;
+            pico2_led_on();
+        }
     }
-    return(0);
-}
 
-void task_blocking_led_flash( void )
-{
-    static uint32_t cnt;
-    cnt++;
-    switch(cnt)
-    {
-        case 500:
-        case 1000:
-        case 1500:
-        case 2000:
-        case 2500:
-        case 3000:
-            pico2_led_toggle();
-            break;
-        case 5000:
-            while(1); /*force WDR*/
-            break;
-        default:
-            break;
-    }
 }

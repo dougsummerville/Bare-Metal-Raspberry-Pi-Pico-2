@@ -41,13 +41,13 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <assert.h>
-#include "interrupt.h"
+#include "system.h"
 
 /******* Start of Configurable USB Stuff***********/
 
 //IRQ Priority
 #ifndef USB_IRQ_PRIORITY
-#define USB_IRQ_PRIORITY 1
+#define USB_IRQ_PRIORITY 0
 #endif
 static_assert(
     USB_IRQ_PRIORITY >= 0 && USB_IRQ_PRIORITY <= 15,
@@ -86,7 +86,7 @@ static_assert( USB_TXBUF_SIZE >= 2, "USB TX Buffer must be at least 2");
 
 static_assert( USB_RXBUF_SIZE >= USB_MAX_PACKET_SIZE+1, "USB RX Buffer must be at least 1+USB_MAX_PACKET_SIZE");
 
-
+static int console_filter( char c );
 
 static const uint8_t language_string_descriptor[4] = 
 { 
@@ -579,7 +579,7 @@ void usbcdc_init( void )
     while( !(CLOCKS_CLK_USB_SELECTED & 0x1) )
         continue;
     
-    //Change divider to 1.0
+    //Change divider to 3.0
     CLOCKS_CLK_USB_DIV  =  CLOCKS_CLK_USB_DIV_INT(3);
     
     /*
@@ -634,7 +634,7 @@ void usbcdc_init( void )
             |(0<<26)  //2-bit Control Endpoint Type (CONTROL:0)
             |(0<<18)  //Reserved
             |(0<<17)  //IRQ on Stall
-            |(0<<26)  //IRQ on NAK
+            |(0<<16)  //IRQ on NAK
             |USBRAM_OFFSET(usbram.data_buffer[0]);
     //NO Transfers will occur on EP1
     usbram.ep_state[1].buffer = (uint8_t *) usbram.data_buffer[0];
@@ -648,7 +648,7 @@ void usbcdc_init( void )
             |(2<<26)  //2-bit Control Endpoint Type (BULK:2)
             |(0<<18)  //Reserved
             |(0<<17)  //IRQ on Stall
-            |(0<<26)  //IRQ on NAK
+            |(0<<16)  //IRQ on NAK
             |USBRAM_OFFSET(usbram.data_buffer[1]);
     usbram.ep_state[2].buffer = (uint8_t *) usbram.data_buffer[1];
     //EP3 in is for bulk out
@@ -660,7 +660,7 @@ void usbcdc_init( void )
             |(2<<26)  //2-bit Control Endpoint Type (BULK:2)
             |(0<<18)  //Reserved
             |(0<<17)  //IRQ on Stall
-            |(0<<26)  //IRQ on NAK
+            |(0<<16)  //IRQ on NAK
             |USBRAM_OFFSET(usbram.data_buffer[2]);
     usbram.ep_state[3].buffer = (uint8_t *) usbram.data_buffer[2];
 
@@ -673,45 +673,21 @@ bool usbcdc_try_getchar(char *c)
     bool retval=0;
     if( !rxbuf_is_empty() )
     {
-        retval=1;
+    retval=1;
         *c = rx_buffer.buf[rx_buffer.tail];
         rx_buffer.tail = rxtail_next();
         if (usb_device.ep3_out_is_paused && rxbuf_space() >= USB_MAX_PACKET_SIZE)
         {
-            const uint32_t primask=__get_primask();
+        const uint32_t primask=__get_primask();
             usb_device.ep3_out_is_paused = false;
-            __disable_irq();
+        __disable_irq();
             free_ep_output_buf_and_toggle_data_sync(3);
-            __set_primask(primask);
+        __set_primask(primask);
         }
     }
     return retval;
 }
-
-static int console_filter( char c )
-{
-    if (c == '\r')
-        c = '\n';
-    return (int)(unsigned)c;
-}
-
-char usbcdc_getchar( void )
-{
-    char c;
-    while( !usbcdc_try_getchar( &c ) )
-    {
-        /* empty polling loop */
-    }
-    return c;
-}
-
-int usbcdc_console_getchar(void)
-{
-    char c = usbcdc_getchar();
-    return console_filter(c);
-}
-
-bool usbcdc_try_console_getchar(int *c)
+bool usbcdc_try_console_getchar(char *c)
 {
     bool retval=false;
     char val;
@@ -722,33 +698,46 @@ bool usbcdc_try_console_getchar(int *c)
     }
     return retval;
 }
-
-
+char usbcdc_getchar( void )
+{
+    char c;
+    while( !usbcdc_try_getchar( &c) ){
+        /* empty polling loop */
+    }
+    return c;
+}
+int usbcdc_console_getchar(void)
+{
+    char c = usbcdc_getchar();
+    return console_filter(c);
+}
 void usbcdc_putchar( char c)
 {
-    while( !usbcdc_try_putchar( c ) )
-    {
+    while( !usbcdc_try_putchar( c ) ){
         /* empty polling loop */
     }
 }
-
+int usbcdc_console_putchar( int c)
+{
+    usbcdc_putchar((char)c);
+    if( c=='\n' )
+        usbcdc_putchar('\r');
+    return c;
+}
 bool usbcdc_try_putchar( char c)
 {
-    bool retval=false;
-    if( !txbuf_is_full() )
-    {
-        const uint32_t primask=__get_primask();
-        __disable_irq();
-        tx_buffer.buf[tx_buffer.head] = c;
-        tx_buffer.head = txhead_next();
-        prepare_out_to_host();
-        __set_primask(primask);
-        retval=true;
-    }
-    return retval;
-}
+    if( txbuf_is_full() )
+        return 0;
 
-bool usbcdc_try_console_putchar( int c)
+    const uint32_t primask=__get_primask();;
+    __disable_irq();
+    tx_buffer.buf[tx_buffer.head] = c;
+    tx_buffer.head = txhead_next();
+    prepare_out_to_host();
+    __set_primask(primask);
+    return 1;
+}
+bool usbcdc_try_console_putchar( char c)
 {
     bool retval=false;
     const uint8_t space_needed = (c=='\n') ? 2 : 1;
@@ -762,25 +751,24 @@ bool usbcdc_try_console_putchar( int c)
     return retval;
 }
 
-int usbcdc_console_putchar( int c)
-{
-    usbcdc_putchar((char)c);
-    if( c=='\n' )
-        usbcdc_putchar('\r');
-    return c;
-}
-
 bool usbcdc_is_enumerated( void )
 {
     return USBCTRL_ADDR_ENDP != 0 ;
 }
-
 bool usbcdc_is_dtr_active( void )
 {
     return usb_device.dtr;
 }
-
 bool usbcdc_is_rts_active( void )
 {
     return usb_device.rts;
 }
+
+static int console_filter( char c )
+{
+    if (c == '\r')
+        c = '\n';
+    return (int)(unsigned)c;
+}
+
+
