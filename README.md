@@ -1,68 +1,94 @@
-# Bare Metal Raspberry PI Pico 2
- A bare metal C programming environment for the Raspberry Pi Pico 2 with minimal dependences.  This is "true" minimalistic bare metal C with no SDK, CMSIS, or other layers between programmer and the hardware; it does, however, include header files defining all hardware registers.  Features include: 
-- a USB CDC serial driver that uses no system RAM (only USB DPRAM) and provides a virtual COM port
-- header files that provide for standard register naming
-- stub files for Newlib-nano
-- a few examples (see Motivation below)  
-- a python-based tool to create UF2 files.
-- the ability to create the following types of program images
-    - Execute from flash, which uses the XIP cache (best for programs that need lots of RAM for data)
-    - Execute from ram, which copies the program from flash to RAM prior to execution (best for minimizing the effects of XIP caching on program run times)
-    - RAM-only, which creaats a RAM-only UF2 that will not overwrite the flash (great for debugging)
+```markdown
+# Bare Metal Raspberry Pi Pico 2
 
-Note that this environment is meant to use GCC's arm cross-compiler (arm-none-eabi-gcc) and GNU Make.  It has bee run successfully in Windows and Mac using the PICO-SDK.  Other environments will likely require some tweaking.
+A bare-metal C programming environment for the Raspberry Pi Pico 2 with minimal dependencies. This is a "true" minimalistic setup with no SDK, CMSIS, or other abstraction layers between the programmer and the hardware—only header files defining the hardware registers.
 
-# Motivation
-  This environment was developed for use in an embedded systems course at Binghamton University.  Because of this use case, the number and scope of example programs is purposely limited.  While a software-development kit (SDK) facilitates rapid development and improves portability, it adds a layer of abstraction that hides many of the low-level hardware features, which is undesirable for bare-metal embedded systems education since the skills have limited transferability. SDKs also produce bloated code, generate excessive files on disk, take too long to compile simple programs, and are overly complicated when building small programs. Most of the example drivers acheive zero-overhead configuration.
- 
-# Included Examples
-There are test programs in the src/ directory.  Each has a comment indicating how to build it and what it does.  Each is a basic demonstration of a driver or capability (not a full test).
+### Features
+- A USB CDC serial driver providing a virtual COM port using zero system RAM (USB DPRAM only)
+- Header files with standard register naming
+- Stub files for Newlib-nano
+- Minimal example programs (see **Motivation** below)
+- A Python-based tool for generating UF2 files
+- Support for three program image types:
+  - **Execute from Flash (`flash`):** Uses the XIP cache (best for programs that need lots of RAM for data)
+  - **Execute from RAM (`ram`):** Copies the program from flash to RAM prior to execution (best for minimizing the effects of XIP caching on program run times)
+  - **RAM-only (`ram_only`):** Creates a RAM-only UF2 that will not overwrite flash (great for debugging)
 
-# Status
-This environment has been tested and should be relatively bug free.  
+> **Note:** This environment targets GCC's ARM cross-compiler (`arm-none-eabi-gcc`) and GNU Make. It has been tested successfully on Windows and macOS using the Pico SDK toolchain. Other environments will likely require some tweaking.
 
-# Building Firmware
-Makefile is written to be able to control environment settings from the command line or from file config.make (which does not exist by default) without having to edit the Makefile.  The peripheral drivers and libraries that are needed by a program should be in an environment variable called LIBS (all caps).  For example, LIBS="led.o usbcdc.o" indicates that the build requires driveirs called led.o and usbcdc.o(typically in drivers/).  To build the usbcdc example program, for example, the command would be
+## Motivation
+This environment was developed for an embedded systems course at Binghamton University. Because of this use case, the number and scope of example programs are purposely limited.
 
-LIBS="usbcdc.o" make test\_usbcdc.uf2
+While a software development kit (SDK) facilitates rapid development and improves portability, it adds a layer of abstraction that hides many low-level hardware features. This is undesirable for bare-metal embedded systems education since the resulting skills have limited transferability. SDKs also tend to produce bloated code, generate excessive files on disk, take too long to compile simple programs, and overcomplicate small builds. Most of the example drivers in this repository achieve zero-overhead configuration.
 
-By default, the .elf file is not kept on disk.  If you wanted to build the .elf say, for inspection with arm-none-eabi-objdump, you would issue the command 
+## Included Examples
+Test programs are located in the `src/` directory. Each file includes a header comment explaining what it does and how to build it. These are basic demonstrations of individual drivers or capabilities rather than exhaustive tests.
 
-LIBS="usbcdc.o" make test\_usbcdc.elf
+## Status
+This environment has been tested and should be relatively bug-free.
 
-Note that the double quotes are only needed if multiple object files are included in the list.
+## Building Firmware
+The `Makefile` can be configured via command-line environment variables or a `config.make` file (not included by default) without editing the `Makefile` itself.
 
-Besides driver selection, other configurable options include:
+Peripheral drivers and libraries required by a program should be listed in the `LIBS` variable (all caps). For example, `LIBS="led.o usbcdc.o"` indicates that the build requires `led.o` and `usbcdc.o` (typically located in `drivers/`).
 
-1. OPT\_FLAGS sets compiler optimization flag(s).  The default value is -Os.  Any valid combination of compiler flags may be included; for example
+To build the `usbcdc` example:
+```sh
+LIBS="usbcdc.o" make test_usbcdc.uf2
 
-OPT\_FLAGS="-O2 -g" LIBS="pico2\_led.o" make test\_pico2\_led.uf2
+```
 
-2. EXECUTE\_FROM selects whether a flash, copy-to-RAM, or RAM only firmware is built.  Valid choices are flash, ram, and ram\_only (see above for definitions).  Default is ram-only.
+By default, the `.elf` file is not kept on disk. To generate and keep it (for example, to inspect with `arm-none-eabi-objdump`):
 
-3. USE\_LTO selects whether Link-Time Optimization is enable.  This can significantly help reduce firmware size by removing unused functions from it.  The default is 1, which turns on LTO.  Any other value would disable it.
+```sh
+LIBS="usbcdc.o" make test_usbcdc.elf
 
-4. USE\_FPU enables the single-precision floating point unit.  The default is 0, which means off (1 enables the fpu).  Note that the RP2350 has a full single-precision comprocessor only with accelerated double-precision assisted by software.  The current environment does not provide such support.
+```
 
-5. USE\_NEWLIB links in Newlib nano and stub routines for it to work.  Note that the malloc implementation is first-fit, so the heap can become fragmented quickly.  Set to 1 to use Newlib (the default is 0).
+*(Note: Double quotes are only required when specifying multiple object files.)*
 
-To build the Newlib example program with a flash binary at optimization level 2, for example, the command line would be
+### Configurable Options
 
-EXECUTE\_FROM=flash USE\_NEWLIB=1 LIBS="usbcdc.o" make test\_newlib.uf2
+1. **`OPT_FLAGS`** — Sets compiler optimization flag(s). The default is `-Os`. Any valid combination of compiler flags may be used:
+```sh
+OPT_FLAGS="-O2 -g" LIBS="pico2_led.o" make test_pico2_led.uf2
 
-Note that these are standard environment variables that are configurable in some OSes.  In Linux Bash shell, for example, one could use
+```
 
-export EXECUTE\_FROM=flash
-exprrt USE\_NEWLIB=1
+
+2. **`EXECUTE_FROM`** — Selects the image type: `flash`, `ram`, or `ram_only` (see **Features** above). The default is `ram_only`.
+3. **`USE_LTO`** — Controls Link-Time Optimization, which can significantly reduce firmware size by removing unused functions. Default is `1` (enabled); any other value disables it.
+4. **`USE_FPU`** — Enables the single-precision floating-point unit. Default is `0` (disabled); `1` enables it. Note that the RP2350 has a full single-precision coprocessor with software-assisted accelerated double-precision, which this environment does not currently support.
+5. **`USE_NEWLIB`** — Links Newlib-nano and its required stub routines. Default is `0` (disabled); set to `1` to enable. Note that the `malloc` implementation is first-fit, so the heap can fragment quickly.
+
+### Example Build Command
+
+To build the Newlib example as a flash binary at optimization level 2:
+
+```sh
+EXECUTE_FROM=flash USE_NEWLIB=1 LIBS="usbcdc.o" make test_newlib.uf2
+
+```
+
+Because these are standard environment variables, you can also export them for your shell session (e.g., in Bash):
+
+```sh
+export EXECUTE_FROM=flash
+export USE_NEWLIB=1
 export LIBS=usbcdc.o
-make test\_newlib.uf2
+make test_newlib.uf2
 
-This way the environment variables would persist for the shell session.  One could also use the config.make file to acheive a similar result.
+```
 
-# Accessing Hardware Registers
-Each peripheral (e.g. UART) and CPU subsystem (e.g. PLL) has an include file (e.g. rp2350/pll.h) that can be included to use the register definitions and field macros.  There are two register naming conventions defined.  Either or both can be used simultaneously.  
+Alternatively, place the same assignments in a `config.make` file to achieve a similar result.
 
-1. The register block for a peripheral is overlayed with a struct having the same name as the peripheral (from the datasheet).  To access a register, use peripheral.register notation. For example, the RP2350 datasheet shows pll\_sys has a cs register;this would be accessed using pll\_sys.cs.  To use the atomic versions of the registers, add the suffix \_set, \_clr, or \_xor to the register name (e.g. pll\_sys.cs\_clr).  The included example LED driver should make this evident.
+## Accessing Hardware Registers
 
-2. A preprocessor macro is created for each peripheral/register.  Following the example above, the corresponding registers are PLL\_SYS\_CS and PLL\_SYS\_CS\_CLR.  
+Each peripheral (e.g., UART) and CPU subsystem (e.g., PLL) has a header file (e.g., `rp2350/pll.h`) containing register definitions and field macros. Two naming conventions are provided and can be used interchangeably or simultaneously:
 
+1. **Preprocessor macros (`PERIPHERAL_REGISTER`):** By default, a macro is defined for every peripheral register. For example, the RP2350 datasheet lists a `cs` register on `pll_sys`, which is accessed via `PLL_SYS_CS`. For atomic register aliases, append `_SET`, `_CLR`, or `_XOR` (e.g., `PLL_SYS_CS_CLR`).
+2. **Struct overlay (`peripheral.register`, disabled by default):** Each peripheral's register block can also be overlaid with a struct matching its datasheet name (e.g., `pll_sys.cs` and `pll_sys.cs_clr`). Struct overlays are turned off by default to keep code more consistent with bare-metal code written using CMSIS, the Pico SDK, and similar environments. To enable them, define `USE_HW_STRUCT_OVERLAYS` (e.g., `#define USE_HW_STRUCT_OVERLAYS` before including the headers, or via `-DUSE_HW_STRUCT_OVERLAYS` as a compiler flag). See the included example LED driver for usage.
+
+```
+
+```
