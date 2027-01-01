@@ -49,9 +49,5 @@ SECTIONS
     _end = .;
     __end = .;
 
-    .available_heap_stack : {
-	    __heap_start = .;
-	    . = ORIGIN(RAM) + LENGTH(RAM);
-	    __stack = .;
-    }
+    __stack = ORIGIN(RAM) + LENGTH(RAM);
 }
