@@ -1,3 +1,25 @@
+/*
+ * Copyright (c) 2025-2027 Douglas H. Summerville, Binghamton University
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to
+ * deal in the Software without restriction, including without limitation the
+ * rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+ * sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS
+ * IN THE SOFTWARE.
+ */
+
 /* Implementation of GDB stub for debugging via serial
  *
  * Assumptions
@@ -6,13 +28,15 @@
  * 
  * Limitations
  * -does not support modifying SP 
- * 
+ * -does not support floating point to keep footprint down 
  */
+
 #include "gdb_stub.h"
 #include <stdint.h>
 #include <stdbool.h>
 #include <rp2350/m33.h>
 #include <assert.h>
+#include "system.h"
 
 /* Start of configurable parameters*/ 
 #ifndef GDB_STUB_MAX_PACKET_SIZE
@@ -87,7 +111,7 @@ static void __attribute__((used)) gdb_stub(cpu_regs_t *regs)
     
     turn_off_single_stepping();
 
-    if (continuing_past_bp) {
+    if (continuing_past_bp >= 0) {
         hw_breakpoint[continuing_past_bp] |= 0x1u;
         continuing_past_bp = -1;
         return;
@@ -104,24 +128,26 @@ static void __attribute__((used)) gdb_stub(cpu_regs_t *regs)
     rx_buf[0] = '?';
 
     do {
-        switch (rx_buf[0]) {
-        case '?': /*stop reply*/
 	    const char *reason;
-	    switch(ipsr){
-		case HARDFAULT:
-		case MEMMANAGE:
-		    reason = "S0B";
-		    break;
-		case BUSFAULT:
-		    reason = "S07";
-		    break;
-		case USAGEFAULT:
-		    reason = "S07";
-		    break;
-		default:
-		    reason = "S05";
-		    break;
-	    };
+        switch (rx_buf[0]) 
+        {
+        case '?': /*stop reply*/
+            switch(ipsr)
+            {
+            case HARDFAULT:
+            case MEMMANAGE:
+                reason = "S0B";
+                break;
+            case BUSFAULT:
+                reason = "S07";
+                break;
+            case USAGEFAULT:
+                reason = "S07";
+                break;
+            default:
+                reason = "S05";
+                break;
+            };
             put_packet(reason);
             break;
 
@@ -237,7 +263,7 @@ static void __attribute__((used)) gdb_stub(cpu_regs_t *regs)
             }else{
                 stepping_over_bp = clr_hw_breakpoint( regs->pc );
             }
-            break;
+            return;
         case 'c':  /* Continue */
         {
             /*if return is at bkpt, disable to get past it*/
@@ -254,29 +280,6 @@ static void __attribute__((used)) gdb_stub(cpu_regs_t *regs)
                 regs->pc += 2; 
 	    }
             return;
-        }
-
-        case 'p': { /* Read single register: p<hex_regnum> */
-            const char *p = &rx_buf[1];
-            uint32_t reg;
-
-            if (parse_hex(&p, &reg) && *p == '\0' && reg < 17) {
-                uint8_t idx = gdb_to_cpu_reg_map[reg];
-                uint32_t val = (idx == 255)
-                    ? ((uint32_t)(regs + 1) + ((regs->xpsr & (1u << 9)) ? 4u : 0u))
-                    : ((const uint32_t *)regs)[idx];
-
-                const uint8_t *b = (const uint8_t *)&val;
-                for (unsigned i = 0; i < 4; i++) {
-                    tx_buf[2 * i]     = hex_lut[b[i] >> 4];
-                    tx_buf[2 * i + 1] = hex_lut[b[i] & 0x0f];
-                }
-                tx_buf[8] = '\0';
-                put_packet(tx_buf);
-            } else {
-                put_packet("E01");
-            }
-            break;
         }
 
         case 'Z': /* Insert Breakpoint */
@@ -307,7 +310,7 @@ static void __attribute__((used)) gdb_stub(cpu_regs_t *regs)
         break;
 
         case 'k': /* Kill -> system reset */
-	    system_reset();
+	    mcu_reset();
             break;
 
         case 'q':

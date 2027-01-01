@@ -23,7 +23,7 @@
 /* Simple test program for Pico2 LED driver.
  *
  * Build Command:
- * LIBS="pico2_led.o gdb_stub.o usbcdc.o" make gdb_stub_example.uf2
+ * LIBS=OPTS=-g "pico2_led.o gdb_stub.o usbcdc.o" make gdb_stub_example.uf2
  *
  * LED flashed with volatile delay loop so no other drivers are needed
  */
@@ -58,10 +58,9 @@ void main ( void )
 
 	while(1){
 		pico2_led_toggle();
+		for( i=0; i<DELAY; i++){
+			;
+		}
 		pico2_led_toggle();
-		pico2_led_toggle();
-		pico2_led_toggle();
-		pico2_led_toggle();
-		for( i=0; i<DELAY; i++);
 	}
 }
