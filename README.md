@@ -1,5 +1,3 @@
-```markdown
-# Bare Metal Raspberry Pi Pico 2
 
 A bare-metal C programming environment for the Raspberry Pi Pico 2 with minimal dependencies. This is a "true" minimalistic setup with no SDK, CMSIS, or other abstraction layers between the programmer and the hardware—only header files defining the hardware registers.
 
@@ -88,7 +86,3 @@ Each peripheral (e.g., UART) and CPU subsystem (e.g., PLL) has a header file (e.
 
 1. **Preprocessor macros (`PERIPHERAL_REGISTER`):** By default, a macro is defined for every peripheral register. For example, the RP2350 datasheet lists a `cs` register on `pll_sys`, which is accessed via `PLL_SYS_CS`. For atomic register aliases, append `_SET`, `_CLR`, or `_XOR` (e.g., `PLL_SYS_CS_CLR`).
 2. **Struct overlay (`peripheral.register`, disabled by default):** Each peripheral's register block can also be overlaid with a struct matching its datasheet name (e.g., `pll_sys.cs` and `pll_sys.cs_clr`). Struct overlays are turned off by default to keep code more consistent with bare-metal code written using CMSIS, the Pico SDK, and similar environments. To enable them, define `USE_HW_STRUCT_OVERLAYS` (e.g., `#define USE_HW_STRUCT_OVERLAYS` before including the headers, or via `-DUSE_HW_STRUCT_OVERLAYS` as a compiler flag). See the included example LED driver for usage.
-
-```
-
-```
