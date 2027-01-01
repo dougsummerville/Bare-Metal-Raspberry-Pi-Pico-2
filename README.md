@@ -20,26 +20,19 @@ This environment was developed for an embedded systems course at Binghamton Univ
 While a software development kit (SDK) facilitates rapid development and improves portability, it adds a layer of abstraction that hides many low-level hardware features. This is undesirable for bare-metal embedded systems education since the resulting skills have limited transferability. SDKs also tend to produce bloated code, generate excessive files on disk, take too long to compile simple programs, and overcomplicate small builds. Most of the example drivers in this repository achieve zero-overhead configuration.
 
 ## Included Examples
-Test programs are located in the `src/` directory. Each file includes a header comment explaining what it does and how to build it. These are basic demonstrations of individual drivers or capabilities rather than exhaustive tests.
+Test programs are located in the `examples/` directory. Each file includes a header comment explaining what it does and how to build it. These are basic demonstrations of individual drivers or capabilities rather than exhaustive tests.
 
 ## Status
 This environment has been tested and should be relatively bug-free.
 
 ## Building Firmware
-The `Makefile` can be configured via command-line environment variables or a `config.make` file (not included by default) without editing the `Makefile` itself.
+The `Makefile` can be configured via command-line environment variables or a `config.make` file (included by default but initially empty) without editing the `Makefile` itself.
 
 Peripheral drivers and libraries required by a program should be listed in the `LIBS` variable (all caps). For example, `LIBS="led.o usbcdc.o"` indicates that the build requires `led.o` and `usbcdc.o` (typically located in `drivers/`).
 
 To build the `usbcdc` example:
 ```sh
-LIBS="usbcdc.o" make test_usbcdc.uf2
-
-```
-
-By default, the `.elf` file is not kept on disk. To generate and keep it (for example, to inspect with `arm-none-eabi-objdump`):
-
-```sh
-LIBS="usbcdc.o" make test_usbcdc.elf
+LIBS="usbcdc.o" make usbcdc_example.uf2
 
 ```
 
@@ -84,5 +77,5 @@ Alternatively, place the same assignments in a `config.make` file to achieve a s
 
 Each peripheral (e.g., UART) and CPU subsystem (e.g., PLL) has a header file (e.g., `rp2350/pll.h`) containing register definitions and field macros. Two naming conventions are provided and can be used interchangeably or simultaneously:
 
-1. **Preprocessor macros (`PERIPHERAL_REGISTER`):** By default, a macro is defined for every peripheral register. For example, the RP2350 datasheet lists a `cs` register on `pll_sys`, which is accessed via `PLL_SYS_CS`. For atomic register aliases, append `_SET`, `_CLR`, or `_XOR` (e.g., `PLL_SYS_CS_CLR`).
-2. **Struct overlay (`peripheral.register`, disabled by default):** Each peripheral's register block can also be overlaid with a struct matching its datasheet name (e.g., `pll_sys.cs` and `pll_sys.cs_clr`). Struct overlays are turned off by default to keep code more consistent with bare-metal code written using CMSIS, the Pico SDK, and similar environments. To enable them, define `USE_HW_STRUCT_OVERLAYS` (e.g., `#define USE_HW_STRUCT_OVERLAYS` before including the headers, or via `-DUSE_HW_STRUCT_OVERLAYS` as a compiler flag). See the included example LED driver for usage.
+1. **Preprocessor macros (`PERIPHERAL_REGISTER`):** By default, a macro is defined for every peripheral register. For example, the RP2350 datasheet lists a `cs` register on `pll_sys`, which is accessed via `PLL_SYS_CS`. For registers with atomic aliases, append `_SET`, `_CLR`, or `_XOR` (e.g., `PLL_SYS_CS_CLR`).
+2. **Struct overlay (`peripheral.register`, disabled by default):** Each peripheral's register block is also overlaid with a struct matching its datasheet name (e.g., `pll_sys.cs` and `pll_sys.cs_clr`). Struct overlays are turned off by default to keep code more consistent with bare-metal code written using CMSIS, the Pico SDK, and similar environments. To enable them, define `USE_HW_STRUCT_OVERLAYS` (e.g., `#define USE_HW_STRUCT_OVERLAYS` before including the headers, or via `-DUSE_HW_STRUCT_OVERLAYS` as a compiler flag). See the included example LED driver for usage.
